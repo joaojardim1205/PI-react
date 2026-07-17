@@ -1,0 +1,29 @@
+{
+  "name": "easy-class-backend",
+  "version": "1.0.0",
+  "description": "Backend do Easy Class - API REST conectada ao MySQL (MySQL Workbench)",
+  "main": "src/servidor.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/servidor.js",
+    "dev": "node --watch src/servidor.js",
+    "db:setup": "node src/util/configurarBanco.js",
+    "db:seed-senhas": "node src/util/gerarSenhas.js"
+  },
+  "keywords": [
+    "easy-class",
+    "mysql",
+    "express",
+    "api"
+  ],
+  "author": "Easy Class",
+  "license": "MIT",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.11.0"
+  }
+}
