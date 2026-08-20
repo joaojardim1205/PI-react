@@ -12,13 +12,9 @@ import Logo from '../componentes/Logo';
 import Campo from '../componentes/Campo';
 import Botao from '../componentes/Botao';
 
-/**
- * Tela de Login.
- * Suporta dois perfis: Professor e Coordenador (ADM).
- *
- * Credenciais iniciais criadas pelo script do banco:
- *   Professor: professor@easyclass.com / 123456
- *   ADM:       admin@easyclass.com / 123456
+/*  
+   Professor: professor@easyclass.com / 123456
+   ADM:       admin@easyclass.com / 123456
  */
 export default function TelaLogin({ navigation }) {
   const { entrar } = useAutenticacao();
@@ -100,12 +96,6 @@ export default function TelaLogin({ navigation }) {
             <Text style={e.aviso}>
               O cadastro de professores é feito pela Coordenação.
             </Text>
-
-            <View style={e.credenciais}>
-              <Text style={e.credTitulo}>Credenciais de teste:</Text>
-              <Text style={e.credTexto}>Professor: professor@easyclass.com / 123456</Text>
-              <Text style={e.credTexto}>Coordenador: admin@easyclass.com / 123456</Text>
-            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

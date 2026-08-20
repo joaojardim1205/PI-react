@@ -13,14 +13,6 @@ import Campo from '../../componentes/Campo';
 import { SeletorCor } from '../../componentes/Seletores';
 import PopupConfirmacao from '../../componentes/PopupConfirmacao';
 
-/**
- * Tela de resultado detalhado de um aluno em uma avaliação.
- *
- * Permite ao professor MOLDAR livremente:
- *  - a nota quantitativa (0 a 10);
- *  - a menção qualitativa (ND / ED / D / PD ou personalizada);
- *  - a observação humanizada (gerada automaticamente e editável).
- */
 export default function TelaResultadoAluno({ route, navigation }) {
   const { avaliacaoId, alunoId } = route.params;
   const {
@@ -270,7 +262,7 @@ export default function TelaResultadoAluno({ route, navigation }) {
           <Ionicons name="chatbubbles-outline" size={16} color={Cores.primaria} /> Observação do aluno
         </Text>
         <Text style={e.cartaoDescricao}>
-          Gerada automaticamente com base no desempenho. Edite para personalizar — a essência da avaliação humanizada.
+          Edite para personalizar — a essência da avaliação humanizada.
         </Text>
         <TextInput
           style={[e.textarea, Platform.OS === 'web' && { outlineStyle: 'none' }]}

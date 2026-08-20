@@ -1,12 +1,3 @@
-// =====================================================
-// Cliente HTTP para a API do Easy Class (backend MySQL).
-//
-// A URL base pode ser configurada por variavel de ambiente do Expo
-// (EXPO_PUBLIC_API_URL). Caso nao definida, usa localhost:3333.
-//
-// Observacao: em emulador Android use 10.0.2.2; em dispositivo fisico
-// use o IP da sua maquina na rede local.
-// =====================================================
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
