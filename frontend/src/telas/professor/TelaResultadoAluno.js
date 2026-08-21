@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Cores, sombra, PaletaPersonalizada } from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
 import { ResultadoAvaliacao } from '../../modelos/Avaliacao';
@@ -13,8 +14,9 @@ import Campo from '../../componentes/Campo';
 import { SeletorCor } from '../../componentes/Seletores';
 import PopupConfirmacao from '../../componentes/PopupConfirmacao';
 
-export default function TelaResultadoAluno({ route, navigation }) {
-  const { avaliacaoId, alunoId } = route.params;
+export default function TelaResultadoAluno() {
+  const router = useRouter();
+  const { avaliacaoId, alunoId } = useLocalSearchParams();
   const {
     buscarAvaliacaoPorId, buscarResultadoPorAvaliacaoEAluno, buscarAlunoPorId,
     buscarTipoPorId, mencoes, salvarResultado, adicionarMencao,
@@ -50,8 +52,8 @@ export default function TelaResultadoAluno({ route, navigation }) {
 
   const tentarVoltar = useCallback(() => {
     if (sujo && !salvo) setPopupSair(true);
-    else navigation.goBack();
-  }, [sujo, salvo, navigation]);
+    else router.back();
+  }, [sujo, salvo, router]);
 
   if (!avaliacao || !aluno) {
     return (
@@ -313,7 +315,7 @@ export default function TelaResultadoAluno({ route, navigation }) {
       <PopupConfirmacao
         visivel={popupSair}
         mensagem="Quer mesmo sair sem salvar?"
-        aoConfirmar={() => { setPopupSair(false); navigation.goBack(); }}
+        aoConfirmar={() => { setPopupSair(false); router.back(); }}
         aoCancelar={() => setPopupSair(false)}
       />
     </LayoutApp>

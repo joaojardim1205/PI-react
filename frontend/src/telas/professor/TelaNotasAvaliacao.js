@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Cores, sombra } from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
 import { ResultadoAvaliacao } from '../../modelos/Avaliacao';
@@ -15,8 +16,9 @@ import { iniciaisDe } from '../../componentes/Avatar';
  * Mostra nota (quantitativa) e/ou menção (qualitativa) conforme o modo.
  * Ao tocar, abre o resultado detalhado do aluno.
  */
-export default function TelaNotasAvaliacao({ route, navigation }) {
-  const { avaliacaoId } = route.params;
+export default function TelaNotasAvaliacao() {
+  const router = useRouter();
+  const { avaliacaoId } = useLocalSearchParams();
   const {
     buscarAvaliacaoPorId, buscarResultadosPorAvaliacao, buscarTurmaPorId,
     buscarAlunosPorTurma, buscarTipoPorId, buscarMencaoPorCodigo,
@@ -78,7 +80,7 @@ export default function TelaNotasAvaliacao({ route, navigation }) {
               <PressavelAnimado
                 style={e.linha}
                 escala={0.98}
-                onPress={() => navigation.navigate('ResultadoAluno', { avaliacaoId, alunoId: aluno.id })}
+                onPress={() => router.navigate(`/professor/resultado-aluno/${avaliacaoId}/${aluno.id}`)}
               >
                 <View style={e.avatar}>
                   <Text style={e.avatarTexto}>{iniciaisDe(aluno.nome)}</Text>

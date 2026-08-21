@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useNavigationState } from '@react-navigation/native';
+import { useRouter, usePathname } from 'expo-router';
 import { Cores } from '../estilos/tema';
 import { useAutenticacao } from '../contextos/ContextoAutenticacao';
 import PopupConfirmacao from './PopupConfirmacao';
@@ -12,38 +12,35 @@ import PopupConfirmacao from './PopupConfirmacao';
  * e destaca o item ativo.
  */
 export default function BarraLateral() {
-  const navegacao = useNavigation();
+  const router = useRouter();
+  const pathname = usePathname();
   const { usuario, sair } = useAutenticacao();
   const [popupSair, setPopupSair] = useState(false);
-
-  const rotaAtual = useNavigationState((estado) => {
-    try { return estado?.routes?.[estado.index]?.name; } catch { return null; }
-  });
 
   const ehAdmin = usuario?.papel === 'admin';
   const corFundo = ehAdmin ? Cores.sidebarAdmin : Cores.sidebarProfessor;
 
   const iconesTopo = ehAdmin
     ? [
-        { icone: 'home-outline', rota: 'PainelAdmin' },
-        { icone: 'people-outline', rota: 'CadastroProfessor' },
-        { icone: 'school-outline', rota: 'CadastroAluno' },
-        { icone: 'business-outline', rota: 'CadastroInstituicao' },
+        { icone: 'home-outline', rota: '/admin/painel' },
+        { icone: 'people-outline', rota: '/admin/cadastro-professor' },
+        { icone: 'school-outline', rota: '/admin/cadastro-aluno' },
+        { icone: 'business-outline', rota: '/admin/cadastro-instituicao' },
       ]
     : [
-        { icone: 'home-outline', rota: 'InicioProfessor' },
-        { icone: 'document-text-outline', rota: 'ListaAvaliacoes' },
-        { icone: 'people-outline', rota: 'AlunosProfessor' },
-        { icone: 'person-circle-outline', rota: 'OutrosProfessores' },
-        { icone: 'time-outline', rota: 'Historico' },
+        { icone: 'home-outline', rota: '/professor/inicio' },
+        { icone: 'document-text-outline', rota: '/professor/lista-avaliacoes' },
+        { icone: 'people-outline', rota: '/professor/alunos' },
+        { icone: 'person-circle-outline', rota: '/professor/outros-professores' },
+        { icone: 'time-outline', rota: '/professor/historico' },
       ];
 
   const iconesBase = [
-    { icone: 'person-outline', rota: 'Perfil' },
+    { icone: 'person-outline', rota: '/perfil' },
   ];
-  if (!ehAdmin) iconesBase.unshift({ icone: 'settings-outline', rota: 'Configuracoes' });
+  if (!ehAdmin) iconesBase.unshift({ icone: 'settings-outline', rota: '/professor/configuracoes' });
 
-  const irPara = (rota) => navegacao.navigate(rota);
+  const irPara = (rota) => router.navigate(rota);
 
   const confirmarSair = async () => {
     setPopupSair(false);
@@ -51,7 +48,7 @@ export default function BarraLateral() {
   };
 
   const renderItem = (item, i) => {
-    const ativo = rotaAtual === item.rota;
+    const ativo = pathname === item.rota || pathname?.startsWith(`${item.rota}/`);
     return (
       <TouchableOpacity
         key={`${item.rota}-${i}`}

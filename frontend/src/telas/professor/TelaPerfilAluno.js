@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Cores, sombra } from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
 import { ResultadoAvaliacao } from '../../modelos/Avaliacao';
@@ -13,8 +14,9 @@ import MencaoBadge from '../../componentes/MencaoBadge';
 /**
  * Perfil detalhado do aluno: dados + todas as avaliações e menções.
  */
-export default function TelaPerfilAluno({ route, navigation }) {
-  const { alunoId } = route.params;
+export default function TelaPerfilAluno() {
+  const router = useRouter();
+  const { alunoId } = useLocalSearchParams();
   const {
     buscarAlunoPorId, buscarTurmaPorId, buscarInstituicaoPorId,
     resultados, buscarAvaliacaoPorId, buscarTipoPorId, buscarMencaoPorCodigo,
@@ -87,7 +89,7 @@ export default function TelaPerfilAluno({ route, navigation }) {
                   corAvatar={tipo?.cor || Cores.azul}
                   titulo={aval?.titulo || 'Avaliação'}
                   subtitulo={`${tipo?.nome || ''} · ${aval?.data || ''}`}
-                  aoPressionar={() => navigation.navigate('ResultadoAluno', { avaliacaoId: r.avaliacaoId, alunoId })}
+                  aoPressionar={() => router.navigate(`/professor/resultado-aluno/${r.avaliacaoId}/${alunoId}`)}
                   direita={
                     <View style={e.direita}>
                       <MencaoBadge codigo={cod} cor={def?.cor || Cores.roxo} tamanho="pequeno" />

@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Cores, sombra } from '../../estilos/tema';
 import { useAutenticacao } from '../../contextos/ContextoAutenticacao';
 import { useDados } from '../../contextos/ContextoDados';
@@ -15,7 +16,8 @@ import { iniciaisDe } from '../../componentes/Avatar';
  * Lista todos os alunos das turmas das instituições do professor,
  * agrupados por turma, com campo de busca.
  */
-export default function TelaAlunosProfessor({ navigation }) {
+export default function TelaAlunosProfessor() {
+  const router = useRouter();
   const { usuario } = useAutenticacao();
   const { instituicoes, turmas, alunos, buscarInstituicaoPorId } = useDados();
   const [busca, setBusca] = useState('');
@@ -64,7 +66,7 @@ export default function TelaAlunosProfessor({ navigation }) {
                     corAvatar={Cores.verde}
                     titulo={al.nome}
                     subtitulo={`Matrícula: ${al.matricula} · ${g.turma.serie}`}
-                    aoPressionar={() => navigation.navigate('PerfilAluno', { alunoId: al.id })}
+                    aoPressionar={() => router.navigate(`/professor/perfil-aluno/${al.id}`)}
                   />
                 </EntradaAnimada>
               ))}

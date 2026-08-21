@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Cores, sombra } from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
 import LayoutApp from '../../componentes/LayoutApp';
@@ -17,8 +18,9 @@ import PopupConfirmacao from '../../componentes/PopupConfirmacao';
  * Página da turma.
  * Mostra as avaliações (com tipos personalizáveis) e a lista de alunos.
  */
-export default function TelaTurma({ route, navigation }) {
-  const { turmaId } = route.params;
+export default function TelaTurma() {
+  const router = useRouter();
+  const { turmaId } = useLocalSearchParams();
   const {
     buscarTurmaPorId, buscarAlunosPorTurma, buscarAvaliacoesPorTurma,
     buscarInstituicaoPorId, buscarTipoPorId, tiposAvaliacao,
@@ -88,7 +90,7 @@ export default function TelaTurma({ route, navigation }) {
       {/* AVALIAÇÕES */}
       <View style={e.linhaSecao}>
         <Text style={e.secaoTitulo}>📝 Avaliações ({avals.length})</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('TiposAvaliacao')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+        <TouchableOpacity onPress={() => router.navigate('/professor/tipos-avaliacao')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <Text style={e.linkSecao}>Tipos ⚙</Text>
         </TouchableOpacity>
       </View>
@@ -109,7 +111,7 @@ export default function TelaTurma({ route, navigation }) {
                   corAvatar={tipo?.cor || Cores.azul}
                   titulo={a.titulo}
                   subtitulo={`${tipo?.nome || 'Avaliação'} · ${a.questoes?.length ?? 0} questões · ${a.data}`}
-                  aoPressionar={() => navigation.navigate('NotasAvaliacao', { avaliacaoId: a.id })}
+                  aoPressionar={() => router.navigate(`/professor/notas-avaliacao/${a.id}`)}
                   mostrarSeta={false}
                   direita={
                     <TouchableOpacity
@@ -142,7 +144,7 @@ export default function TelaTurma({ route, navigation }) {
                 corAvatar={Cores.verde}
                 titulo={al.nome}
                 subtitulo={`Matrícula: ${al.matricula}`}
-                aoPressionar={() => navigation.navigate('PerfilAluno', { alunoId: al.id })}
+                aoPressionar={() => router.navigate(`/professor/perfil-aluno/${al.id}`)}
               />
             </EntradaAnimada>
           ))}
@@ -155,7 +157,7 @@ export default function TelaTurma({ route, navigation }) {
 
         <View style={e.linhaTipoRotulo}>
           <Text style={e.rotuloTipo}>Tipo de avaliação</Text>
-          <TouchableOpacity onPress={() => { setModalAberto(false); navigation.navigate('TiposAvaliacao'); }}>
+          <TouchableOpacity onPress={() => { setModalAberto(false); router.navigate('/professor/tipos-avaliacao'); }}>
             <Text style={e.gerenciarLink}>+ Criar tipo</Text>
           </TouchableOpacity>
         </View>

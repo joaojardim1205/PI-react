@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Switch, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Cores, sombra } from '../../estilos/tema';
 import { useAutenticacao } from '../../contextos/ContextoAutenticacao';
 import { useDados } from '../../contextos/ContextoDados';
@@ -14,7 +15,8 @@ import PopupConfirmacao from '../../componentes/PopupConfirmacao';
  * Preferências do app + atalhos para gerenciar tipos de avaliação e menções,
  * além de informações da conta.
  */
-export default function TelaConfiguracoes({ navigation }) {
+export default function TelaConfiguracoes() {
+  const router = useRouter();
   const { usuario, sair } = useAutenticacao();
   const { tiposAvaliacao, mencoes } = useDados();
 
@@ -27,17 +29,17 @@ export default function TelaConfiguracoes({ navigation }) {
     {
       icone: 'options-outline', cor: Cores.roxo,
       titulo: 'Tipos de avaliação', sub: `${tiposAvaliacao.length} tipos configurados`,
-      acao: () => navigation.navigate('TiposAvaliacao'),
+      acao: () => router.navigate('/professor/tipos-avaliacao'),
     },
     {
       icone: 'ribbon-outline', cor: Cores.verde,
       titulo: 'Escala de menções', sub: `${mencoes.length} menções (${mencoes.map(m => m.codigo).join(', ')})`,
-      acao: () => navigation.navigate('TiposAvaliacao'),
+      acao: () => router.navigate('/professor/tipos-avaliacao'),
     },
     {
       icone: 'person-outline', cor: Cores.azul,
       titulo: 'Meu perfil', sub: 'Ver dados da conta',
-      acao: () => navigation.navigate('Perfil'),
+      acao: () => router.navigate('/perfil'),
     },
   ];
 

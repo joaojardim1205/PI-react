@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Cores, sombra } from '../../estilos/tema';
 import { useAutenticacao } from '../../contextos/ContextoAutenticacao';
 import { useDados } from '../../contextos/ContextoDados';
@@ -13,7 +14,8 @@ import EntradaAnimada from '../../componentes/EntradaAnimada';
  * Lista as instituições vinculadas (somente leitura — o cadastro de
  * instituições é feito pela Coordenação) + atalhos rápidos.
  */
-export default function TelaInicioProfessor({ navigation }) {
+export default function TelaInicioProfessor() {
+  const router = useRouter();
   const { usuario } = useAutenticacao();
   const { instituicoes, buscarTurmasPorInstituicao } = useDados();
 
@@ -22,10 +24,10 @@ export default function TelaInicioProfessor({ navigation }) {
     .filter(Boolean);
 
   const atalhos = [
-    { icone: 'document-text-outline', titulo: 'Avaliações', sub: 'Ver todas', cor: Cores.azul, rota: 'ListaAvaliacoes' },
-    { icone: 'options-outline', titulo: 'Tipos', sub: 'Personalizar avaliações', cor: Cores.roxo, rota: 'TiposAvaliacao' },
-    { icone: 'people-outline', titulo: 'Alunos', sub: 'Meus estudantes', cor: Cores.verde, rota: 'AlunosProfessor' },
-    { icone: 'person-circle-outline', titulo: 'Professores', sub: 'Outros docentes', cor: Cores.laranja, rota: 'OutrosProfessores' },
+    { icone: 'document-text-outline', titulo: 'Avaliações', sub: 'Ver todas', cor: Cores.azul, rota: '/professor/lista-avaliacoes' },
+    { icone: 'options-outline', titulo: 'Tipos', sub: 'Personalizar avaliações', cor: Cores.roxo, rota: '/professor/tipos-avaliacao' },
+    { icone: 'people-outline', titulo: 'Alunos', sub: 'Meus estudantes', cor: Cores.verde, rota: '/professor/alunos' },
+    { icone: 'person-circle-outline', titulo: 'Professores', sub: 'Outros docentes', cor: Cores.laranja, rota: '/professor/outros-professores' },
   ];
 
   return (
@@ -43,7 +45,7 @@ export default function TelaInicioProfessor({ navigation }) {
               titulo={a.titulo}
               subtitulo={a.sub}
               corBorda={a.cor}
-              aoPressionar={() => navigation.navigate(a.rota)}
+              aoPressionar={() => router.navigate(a.rota)}
             />
           </EntradaAnimada>
         ))}
@@ -71,7 +73,7 @@ export default function TelaInicioProfessor({ navigation }) {
                   subtitulo={inst.endereco || 'Instituição de ensino'}
                   corBorda={inst.cor}
                   emblema={qtd}
-                  aoPressionar={() => navigation.navigate('Instituicao', { instituicaoId: inst.id })}
+                  aoPressionar={() => router.navigate(`/professor/instituicao/${inst.id}`)}
                 />
               </EntradaAnimada>
             );

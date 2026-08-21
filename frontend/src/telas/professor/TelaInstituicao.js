@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Cores } from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
 import LayoutApp from '../../componentes/LayoutApp';
@@ -13,8 +14,9 @@ import Botao from '../../componentes/Botao';
 /**
  * Página da instituição: mostra as turmas vinculadas.
  */
-export default function TelaInstituicao({ route, navigation }) {
-  const { instituicaoId } = route.params;
+export default function TelaInstituicao() {
+  const router = useRouter();
+  const { instituicaoId } = useLocalSearchParams();
   const { buscarInstituicaoPorId, buscarTurmasPorInstituicao, buscarAlunosPorTurma, adicionarTurma } = useDados();
 
   const instituicao = buscarInstituicaoPorId(instituicaoId);
@@ -70,7 +72,7 @@ export default function TelaInstituicao({ route, navigation }) {
                 subtitulo={`${t.serie} · ${buscarAlunosPorTurma(t.id).length} alunos`}
                 corBorda={Cores.azul}
                 emblema={buscarAlunosPorTurma(t.id).length}
-                aoPressionar={() => navigation.navigate('Turma', { turmaId: t.id })}
+                aoPressionar={() => router.navigate(`/professor/turma/${t.id}`)}
               />
             </EntradaAnimada>
           ))}

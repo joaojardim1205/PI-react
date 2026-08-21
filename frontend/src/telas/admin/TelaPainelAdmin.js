@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Cores, sombra } from '../../estilos/tema';
 import { useAutenticacao } from '../../contextos/ContextoAutenticacao';
 import { useDados } from '../../contextos/ContextoDados';
@@ -12,7 +13,8 @@ import EntradaAnimada from '../../componentes/EntradaAnimada';
  * Painel do Coordenador (ADM).
  * Mostra estatísticas e atalhos para cadastrar professor / aluno / instituição.
  */
-export default function TelaPainelAdmin({ navigation }) {
+export default function TelaPainelAdmin() {
+  const router = useRouter();
   const { usuario } = useAutenticacao();
   const { professores, alunos, instituicoes, turmas } = useDados();
 
@@ -24,9 +26,9 @@ export default function TelaPainelAdmin({ navigation }) {
   ];
 
   const acoes = [
-    { icone: 'person-add-outline', titulo: 'Cadastrar Professor', sub: 'Adicionar novo docente', cor: Cores.azul, rota: 'CadastroProfessor' },
-    { icone: 'school-outline', titulo: 'Cadastrar Aluno', sub: 'Matricular estudante', cor: Cores.verde, rota: 'CadastroAluno' },
-    { icone: 'business-outline', titulo: 'Instituições', sub: 'Gerenciar escolas', cor: Cores.amarelo, rota: 'CadastroInstituicao' },
+    { icone: 'person-add-outline', titulo: 'Cadastrar Professor', sub: 'Adicionar novo docente', cor: Cores.azul, rota: '/admin/cadastro-professor' },
+    { icone: 'school-outline', titulo: 'Cadastrar Aluno', sub: 'Matricular estudante', cor: Cores.verde, rota: '/admin/cadastro-aluno' },
+    { icone: 'business-outline', titulo: 'Instituições', sub: 'Gerenciar escolas', cor: Cores.amarelo, rota: '/admin/cadastro-instituicao' },
   ];
 
   return (
@@ -54,7 +56,7 @@ export default function TelaPainelAdmin({ navigation }) {
               titulo={a.titulo}
               subtitulo={a.sub}
               corBorda={a.cor}
-              aoPressionar={() => navigation.navigate(a.rota)}
+              aoPressionar={() => router.navigate(a.rota)}
             />
           </EntradaAnimada>
         ))}

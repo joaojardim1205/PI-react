@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Cores, sombra } from '../estilos/tema';
 import { useAutenticacao } from '../contextos/ContextoAutenticacao';
 import LayoutApp from '../componentes/LayoutApp';
@@ -11,7 +12,8 @@ import PopupConfirmacao from '../componentes/PopupConfirmacao';
 /**
  * Tela de perfil do usuário logado (professor ou coordenador).
  */
-export default function TelaPerfil({ navigation }) {
+export default function TelaPerfil() {
+  const router = useRouter();
   const { usuario, sair, obterIniciais } = useAutenticacao();
   const [popupSair, setPopupSair] = useState(false);
 
@@ -34,11 +36,11 @@ export default function TelaPerfil({ navigation }) {
           ) : null}
         </View>
 
-        {!ehAdmin && navigation ? (
+        {!ehAdmin ? (
           <Botao
             titulo="Configurações"
             icone="settings-outline"
-            aoPressionar={() => navigation.navigate('Configuracoes')}
+            aoPressionar={() => router.navigate('/professor/configuracoes')}
             style={{ marginTop: 16, alignSelf: 'stretch' }}
           />
         ) : null}

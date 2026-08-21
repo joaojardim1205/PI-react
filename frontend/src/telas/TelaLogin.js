@@ -16,7 +16,7 @@ import Botao from '../componentes/Botao';
    Professor: professor@easyclass.com / 123456
    ADM:       admin@easyclass.com / 123456
  */
-export default function TelaLogin({ navigation }) {
+export default function TelaLogin() {
   const { entrar } = useAutenticacao();
   const { width } = useWindowDimensions();
   const tamCurva = width >= 640 ? 200 : 150;

@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useRouter } from 'expo-router';
 import { Cores, sombra } from '../estilos/tema';
 import { useAutenticacao } from '../contextos/ContextoAutenticacao';
 import BarraLateral from './BarraLateral';
@@ -21,11 +21,11 @@ export default function LayoutApp({
   semScroll = false,
   onVoltarPersonalizado, // sobrescreve o comportamento padrão de voltar
 }) {
-  const navegacao = useNavigation();
+  const router = useRouter();
   const { usuario } = useAutenticacao();
   const ehAdmin = usuario?.papel === 'admin';
   const corTema = ehAdmin ? Cores.sidebarAdmin : Cores.primaria;
-  const aoVoltar = onVoltarPersonalizado || (() => navegacao.goBack());
+  const aoVoltar = onVoltarPersonalizado || (() => router.back());
 
   const Conteudo = semScroll ? View : ScrollView;
   const propsConteudo = semScroll

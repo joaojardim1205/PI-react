@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Cores } from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
 import LayoutApp from '../../componentes/LayoutApp';
@@ -10,14 +11,15 @@ import EntradaAnimada from '../../componentes/EntradaAnimada';
 /**
  * Lista global de todas as avaliações (atalho da barra lateral).
  */
-export default function TelaListaAvaliacoes({ navigation }) {
+export default function TelaListaAvaliacoes() {
+  const router = useRouter();
   const { avaliacoes, buscarTurmaPorId, buscarInstituicaoPorId, buscarTipoPorId } = useDados();
 
   return (
     <LayoutApp
       titulo="Avaliações"
       subtitulo="Todas as avaliações criadas. Toque para ver as notas dos alunos."
-      acaoDireita={{ icone: 'options-outline', aoPressionar: () => navigation.navigate('TiposAvaliacao') }}
+      acaoDireita={{ icone: 'options-outline', aoPressionar: () => router.navigate('/professor/tipos-avaliacao') }}
     >
       {avaliacoes.length === 0 ? (
         <View style={e.vazio}>
@@ -37,7 +39,7 @@ export default function TelaListaAvaliacoes({ navigation }) {
                   corAvatar={tipo?.cor || Cores.azul}
                   titulo={a.titulo}
                   subtitulo={`${tipo?.nome || 'Avaliação'} · ${inst?.nome || ''} · ${turma?.nome || ''} · ${a.data}`}
-                  aoPressionar={() => navigation.navigate('NotasAvaliacao', { avaliacaoId: a.id })}
+                  aoPressionar={() => router.navigate(`/professor/notas-avaliacao/${a.id}`)}
                 />
               </EntradaAnimada>
             );

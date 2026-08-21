@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Cores } from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
 import { ResultadoAvaliacao } from '../../modelos/Avaliacao';
@@ -13,7 +14,8 @@ import { iniciaisDe } from '../../componentes/Avatar';
 /**
  * Histórico de avaliações corrigidas com observação registrada.
  */
-export default function TelaHistorico({ navigation }) {
+export default function TelaHistorico() {
+  const router = useRouter();
   const { resultados, buscarAvaliacaoPorId, buscarAlunoPorId, buscarMencaoPorCodigo } = useDados();
 
   return (
@@ -39,7 +41,7 @@ export default function TelaHistorico({ navigation }) {
                   corAvatar={Cores.primaria}
                   titulo={aluno?.nome}
                   subtitulo={`${avaliacao?.titulo} · ${avaliacao?.data}`}
-                  aoPressionar={() => navigation.navigate('ResultadoAluno', { avaliacaoId: r.avaliacaoId, alunoId: r.alunoId })}
+                  aoPressionar={() => router.navigate(`/professor/resultado-aluno/${r.avaliacaoId}/${r.alunoId}`)}
                   direita={
                     <View style={e.direita}>
                       <MencaoBadge codigo={cod} cor={def?.cor || Cores.roxo} tamanho="pequeno" />
