@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, Switch, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Cores, sombra } from '../../estilos/tema';
 import { useAutenticacao } from '../../contextos/ContextoAutenticacao';
 import { useDados } from '../../contextos/ContextoDados';
@@ -10,20 +11,39 @@ import EntradaAnimada from '../../componentes/EntradaAnimada';
 import PressavelAnimado from '../../componentes/PressavelAnimado';
 import PopupConfirmacao from '../../componentes/PopupConfirmacao';
 
+const CHAVE_PREFERENCIAS = 'easyclass:preferencias';
+const PREFERENCIAS_PADRAO = { notificacoes: true, obsAuto: true, confirmarSaida: true };
+
 /**
  * Página de Configurações do Professor.
- * Preferências do app + atalhos para gerenciar tipos de avaliação e menções,
- * além de informações da conta.
+ * Preferências do app (persistidas no dispositivo via AsyncStorage) +
+ * atalhos para gerenciar tipos de avaliação e menções, além de
+ * informações da conta.
  */
 export default function TelaConfiguracoes() {
   const router = useRouter();
   const { usuario, sair } = useAutenticacao();
   const { tiposAvaliacao, mencoes } = useDados();
 
-  const [notificacoes, setNotificacoes] = useState(true);
-  const [obsAuto, setObsAuto] = useState(true);
-  const [confirmarSaida, setConfirmarSaida] = useState(true);
+  const [preferencias, setPreferencias] = useState(PREFERENCIAS_PADRAO);
   const [popupSair, setPopupSair] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const salvas = await AsyncStorage.getItem(CHAVE_PREFERENCIAS);
+        if (salvas) setPreferencias({ ...PREFERENCIAS_PADRAO, ...JSON.parse(salvas) });
+      } catch (_) { /* mantém os padrões se não conseguir ler */ }
+    })();
+  }, []);
+
+  const atualizarPreferencia = useCallback((chave) => (valor) => {
+    setPreferencias((atuais) => {
+      const novas = { ...atuais, [chave]: valor };
+      AsyncStorage.setItem(CHAVE_PREFERENCIAS, JSON.stringify(novas)).catch(() => {});
+      return novas;
+    });
+  }, []);
 
   const atalhos = [
     {
@@ -48,11 +68,11 @@ export default function TelaConfiguracoes() {
       {/* Preferências */}
       <Text style={e.secao}>Preferências</Text>
       <View style={e.cartao}>
-        <ItemSwitch icone="notifications-outline" titulo="Notificações" sub="Lembretes de correção" valor={notificacoes} aoMudar={setNotificacoes} />
+        <ItemSwitch icone="notifications-outline" titulo="Notificações" sub="Lembretes de correção" valor={preferencias.notificacoes} aoMudar={atualizarPreferencia('notificacoes')} />
         <View style={e.divisor} />
-        <ItemSwitch icone="sparkles-outline" titulo="Observação automática" sub="Gerar texto humanizado ao abrir resultado" valor={obsAuto} aoMudar={setObsAuto} />
+        <ItemSwitch icone="sparkles-outline" titulo="Observação automática" sub="Gerar texto humanizado ao abrir resultado" valor={preferencias.obsAuto} aoMudar={atualizarPreferencia('obsAuto')} />
         <View style={e.divisor} />
-        <ItemSwitch icone="shield-checkmark-outline" titulo="Confirmar ao sair sem salvar" sub="Evita perder alterações" valor={confirmarSaida} aoMudar={setConfirmarSaida} />
+        <ItemSwitch icone="shield-checkmark-outline" titulo="Confirmar ao sair sem salvar" sub="Evita perder alterações" valor={preferencias.confirmarSaida} aoMudar={atualizarPreferencia('confirmarSaida')} />
       </View>
 
       {/* Atalhos */}

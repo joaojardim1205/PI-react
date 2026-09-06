@@ -1,14 +1,16 @@
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Cores } from '../../estilos/tema';
+import { useAutenticacao } from '../../contextos/ContextoAutenticacao';
 import { useDados } from '../../contextos/ContextoDados';
 import { ResultadoAvaliacao } from '../../modelos/Avaliacao';
 import LayoutApp from '../../componentes/LayoutApp';
 import LinhaLista from '../../componentes/LinhaLista';
 import EntradaAnimada from '../../componentes/EntradaAnimada';
+import EstadoVazio from '../../componentes/EstadoVazio';
 import MencaoBadge from '../../componentes/MencaoBadge';
+import Campo from '../../componentes/Campo';
 import { iniciaisDe } from '../../componentes/Avatar';
 
 /**
@@ -16,18 +18,38 @@ import { iniciaisDe } from '../../componentes/Avatar';
  */
 export default function TelaHistorico() {
   const router = useRouter();
-  const { resultados, buscarAvaliacaoPorId, buscarAlunoPorId, buscarMencaoPorCodigo } = useDados();
+  const { usuario } = useAutenticacao();
+  const { resultados, buscarAvaliacaoPorId, buscarAlunoPorId, buscarMencaoPorCodigo, recarregarDados } = useDados();
+  const [busca, setBusca] = useState('');
+
+  const meusResultados = useMemo(
+    () => resultados.filter((r) => buscarAvaliacaoPorId(r.avaliacaoId)?.professorId === usuario?.id),
+    [resultados, buscarAvaliacaoPorId, usuario]
+  );
+
+  const lista = useMemo(() => {
+    if (!busca.trim()) return meusResultados;
+    const q = busca.trim().toLowerCase();
+    return meusResultados.filter((r) => {
+      const aluno = buscarAlunoPorId(r.alunoId);
+      const avaliacao = buscarAvaliacaoPorId(r.avaliacaoId);
+      return (aluno?.nome || '').toLowerCase().includes(q) || (avaliacao?.titulo || '').toLowerCase().includes(q);
+    });
+  }, [meusResultados, busca, buscarAlunoPorId, buscarAvaliacaoPorId]);
 
   return (
-    <LayoutApp titulo="Histórico" subtitulo="Últimas avaliações corrigidas com observação.">
-      {resultados.length === 0 ? (
-        <View style={e.vazio}>
-          <Ionicons name="time-outline" size={48} color={Cores.textoClaro} />
-          <Text style={e.vazioTexto}>Nenhum resultado registrado.</Text>
-        </View>
+    <LayoutApp titulo="Histórico" subtitulo="Últimas avaliações corrigidas com observação." aoAtualizar={recarregarDados}>
+      <Campo valor={busca} aoMudar={setBusca} placeholder="🔍  Buscar por aluno ou avaliação" />
+
+      {lista.length === 0 ? (
+        <EstadoVazio
+          icone="time-outline"
+          titulo="Nenhum resultado encontrado"
+          mensagem={busca ? 'Tente outro termo de busca.' : 'Os resultados corrigidos aparecem aqui.'}
+        />
       ) : (
         <View style={{ gap: 10 }}>
-          {resultados.map((r, i) => {
+          {lista.map((r, i) => {
             const aluno = buscarAlunoPorId(r.alunoId);
             const avaliacao = buscarAvaliacaoPorId(r.avaliacaoId);
             const resultado = new ResultadoAvaliacao(r);
@@ -61,8 +83,6 @@ export default function TelaHistorico() {
 }
 
 const e = StyleSheet.create({
-  vazio: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  vazioTexto: { color: Cores.textoClaro, marginTop: 10, fontSize: 14 },
   direita: { flexDirection: 'row', alignItems: 'center', gap: 6, marginRight: 4 },
   pilula: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
   pilulaTexto: { color: Cores.branco, fontWeight: '800', fontSize: 13 },

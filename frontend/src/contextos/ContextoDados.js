@@ -1,5 +1,5 @@
 import React, {
-  createContext, useContext, useState, useCallback, useMemo, useEffect,
+  createContext, useContext, useState, useCallback, useMemo, useEffect, useRef,
 } from 'react';
 import { api } from '../servicos/api';
 import { useAutenticacao } from './ContextoAutenticacao';
@@ -32,6 +32,15 @@ function normalizarProfessor(item) {
     instituicoes: item.instituicoes || (instituicaoId ? [instituicaoId] : []),
     papel: 'professor',
     ativo: item.ativo === undefined ? true : Boolean(item.ativo),
+  };
+}
+
+function normalizarDisciplina(item) {
+  return {
+    id: item.id,
+    instituicaoId: item.instituicaoId ?? item.instituicao_id,
+    nome: item.nome,
+    descricao: item.descricao || '',
   };
 }
 
@@ -111,6 +120,29 @@ function normalizarAvaliacao(item) {
   };
 }
 
+function normalizarQuestao(item) {
+  return {
+    id: item.id,
+    avaliacaoId: item.avaliacaoId ?? item.avaliacao_id,
+    enunciado: item.enunciado,
+    competencia: item.competencia || '',
+    peso: numero(item.peso) ?? 1,
+    ordem: item.ordem ?? 1,
+  };
+}
+
+function normalizarConteudo(item) {
+  return {
+    id: item.id,
+    turmaId: item.turmaId ?? item.turma_id,
+    professorId: item.professorId ?? item.professor_id ?? null,
+    titulo: item.titulo,
+    descricao: item.descricao || '',
+    link: item.link || '',
+    createdAt: item.createdAt ?? item.created_at ?? null,
+  };
+}
+
 function normalizarResultado(item) {
   return {
     id: item.id,
@@ -131,23 +163,31 @@ export function ProvedorDados({ children }) {
   const [professores, setProfessores] = useState([]);
   const [alunos, setAlunos] = useState([]);
   const [instituicoes, setInstituicoes] = useState([]);
+  const [disciplinas, setDisciplinas] = useState([]);
   const [turmas, setTurmas] = useState([]);
   const [avaliacoes, setAvaliacoes] = useState([]);
   const [resultados, setResultados] = useState([]);
   const [tiposAvaliacao, setTiposAvaliacao] = useState([]);
   const [mencoes, setMencoes] = useState([]);
+  const [conteudos, setConteudos] = useState([]);
   const [carregandoDados, setCarregandoDados] = useState(false);
+  const [carregandoInicial, setCarregandoInicial] = useState(true);
   const [erroDados, setErroDados] = useState(null);
+  const carregouRef = useRef(false);
 
   const limparDados = useCallback(() => {
     setProfessores([]);
     setAlunos([]);
     setInstituicoes([]);
+    setDisciplinas([]);
     setTurmas([]);
     setAvaliacoes([]);
     setResultados([]);
     setTiposAvaliacao([]);
     setMencoes([]);
+    setConteudos([]);
+    carregouRef.current = false;
+    setCarregandoInicial(true);
   }, []);
 
   const recarregarDados = useCallback(async () => {
@@ -162,17 +202,23 @@ export function ProvedorDados({ children }) {
       setProfessores((dados.professores || []).map(normalizarProfessor));
       setAlunos((dados.alunos || []).map(normalizarAluno));
       setInstituicoes((dados.instituicoes || []).map(normalizarInstituicao));
+      setDisciplinas((dados.disciplinas || []).map(normalizarDisciplina));
       setTurmas((dados.turmas || []).map(normalizarTurma));
       setAvaliacoes((dados.avaliacoes || []).map(normalizarAvaliacao));
       setResultados((dados.resultados || []).map(normalizarResultado));
       setTiposAvaliacao((dados.tiposAvaliacao || []).map(normalizarTipo));
       setMencoes((dados.mencoes || []).map(normalizarMencao));
+      setConteudos((dados.conteudos || []).map(normalizarConteudo));
       return dados;
     } catch (erro) {
       setErroDados(erro.message || 'Não foi possível carregar os dados.');
       throw erro;
     } finally {
       setCarregandoDados(false);
+      if (!carregouRef.current) {
+        carregouRef.current = true;
+        setCarregandoInicial(false);
+      }
     }
   }, [usuario, limparDados]);
 
@@ -185,11 +231,14 @@ export function ProvedorDados({ children }) {
   ), [usuario, instituicoes]);
 
   const buscarInstituicaoPorId = useCallback((id) => instituicoes.find((i) => idsIguais(i.id, id)), [instituicoes]);
+  const buscarDisciplinaPorId = useCallback((id) => disciplinas.find((d) => idsIguais(d.id, id)), [disciplinas]);
+  const buscarDisciplinasPorInstituicao = useCallback((id) => disciplinas.filter((d) => idsIguais(d.instituicaoId, id)), [disciplinas]);
   const buscarTurmaPorId = useCallback((id) => turmas.find((t) => idsIguais(t.id, id)), [turmas]);
   const buscarTurmasPorInstituicao = useCallback((id) => turmas.filter((t) => idsIguais(t.instituicaoId, id)), [turmas]);
   const buscarAlunoPorId = useCallback((id) => alunos.find((a) => idsIguais(a.id, id)), [alunos]);
   const buscarAlunosPorTurma = useCallback((id) => alunos.filter((a) => idsIguais(a.turmaId, id)), [alunos]);
   const buscarAvaliacoesPorTurma = useCallback((id) => avaliacoes.filter((a) => idsIguais(a.turmaId, id)), [avaliacoes]);
+  const buscarConteudosPorTurma = useCallback((id) => conteudos.filter((c) => idsIguais(c.turmaId, id)), [conteudos]);
   const buscarAvaliacaoPorId = useCallback((id) => avaliacoes.find((a) => idsIguais(a.id, id)), [avaliacoes]);
   const buscarResultadoPorAvaliacaoEAluno = useCallback(
     (avaliacaoId, alunoId) => resultados.find((r) => idsIguais(r.avaliacaoId, avaliacaoId) && idsIguais(r.alunoId, alunoId)),
@@ -213,16 +262,61 @@ export function ProvedorDados({ children }) {
     setInstituicoes((lista) => lista.filter((item) => !idsIguais(item.id, id)));
   }, []);
 
-  const adicionarTurma = useCallback(async ({ nome, serie, instituicaoId }) => {
+  const atualizarInstituicao = useCallback(async (id, { nome, endereco, cor }) => {
+    const atualizada = normalizarInstituicao(await api.put(`/instituicoes/${id}`, { nome, endereco, cor }));
+    setInstituicoes((lista) => lista.map((item) => (idsIguais(item.id, id) ? atualizada : item)));
+    return atualizada;
+  }, []);
+
+  const adicionarDisciplina = useCallback(async ({ nome, descricao }) => {
+    const criada = normalizarDisciplina(await api.post('/disciplinas', {
+      instituicao_id: instituicaoPadrao(),
+      nome,
+      descricao: descricao || null,
+    }));
+    setDisciplinas((lista) => [...lista, criada]);
+    return criada;
+  }, [instituicaoPadrao]);
+
+  const atualizarDisciplina = useCallback(async (id, { nome, descricao }) => {
+    const atualizada = normalizarDisciplina(await api.put(`/disciplinas/${id}`, { nome, descricao: descricao || null }));
+    setDisciplinas((lista) => lista.map((item) => (idsIguais(item.id, id) ? atualizada : item)));
+    return atualizada;
+  }, []);
+
+  const removerDisciplina = useCallback(async (id) => {
+    await api.del(`/disciplinas/${id}`);
+    setDisciplinas((lista) => lista.filter((item) => !idsIguais(item.id, id)));
+  }, []);
+
+  const adicionarTurma = useCallback(async ({ nome, serie, instituicaoId, disciplinaId, professorId, anoLetivo, periodo, descricao }) => {
     const criado = normalizarTurma(await api.post('/turmas', {
       nome,
       serie: serie || 'Ensino Médio',
       instituicao_id: instituicaoId || instituicaoPadrao(),
-      professor_id: usuario?.papel === 'professor' ? usuario.id : null,
+      disciplina_id: disciplinaId || null,
+      professor_id: professorId || (usuario?.papel === 'professor' ? usuario.id : null),
+      ano_letivo: anoLetivo || null,
+      periodo: periodo || null,
+      descricao: descricao || null,
     }));
     setTurmas((lista) => [...lista, criado]);
     return criado;
   }, [instituicaoPadrao, usuario]);
+
+  const atualizarTurma = useCallback(async (id, { nome, serie, disciplinaId, professorId, anoLetivo, periodo, descricao }) => {
+    const atualizada = normalizarTurma(await api.put(`/turmas/${id}`, {
+      nome, serie, disciplina_id: disciplinaId, professor_id: professorId,
+      ano_letivo: anoLetivo, periodo, descricao,
+    }));
+    setTurmas((lista) => lista.map((item) => (idsIguais(item.id, id) ? { ...atualizada, alunoIds: item.alunoIds } : item)));
+    return atualizada;
+  }, []);
+
+  const removerTurma = useCallback(async (id) => {
+    await api.del(`/turmas/${id}`);
+    setTurmas((lista) => lista.map((item) => (idsIguais(item.id, id) ? { ...item, ativa: false } : item)));
+  }, []);
 
   const adicionarAluno = useCallback(async ({ nome, email, matricula, turmaId }) => {
     const turma = turmas.find((item) => idsIguais(item.id, turmaId));
@@ -249,6 +343,20 @@ export function ProvedorDados({ children }) {
     })));
   }, []);
 
+  const atualizarAluno = useCallback(async (id, { nome, email, matricula, turmaId }) => {
+    const atualizado = normalizarAluno(await api.put(`/alunos/${id}`, {
+      nome, email: email || null, matricula, turma_id: turmaId,
+    }));
+    setAlunos((lista) => lista.map((item) => (idsIguais(item.id, id) ? atualizado : item)));
+    setTurmas((lista) => lista.map((item) => {
+      const semEsseAluno = { ...item, alunoIds: (item.alunoIds || []).filter((alunoId) => !idsIguais(alunoId, id)) };
+      return idsIguais(item.id, turmaId)
+        ? { ...semEsseAluno, alunoIds: [...semEsseAluno.alunoIds, id] }
+        : semEsseAluno;
+    }));
+    return atualizado;
+  }, []);
+
   const adicionarProfessor = useCallback(async ({ nome, email, usuario: login, disciplina, senha }) => {
     const criado = normalizarProfessor(await api.post('/usuarios', {
       nome,
@@ -265,6 +373,12 @@ export function ProvedorDados({ children }) {
   const removerProfessor = useCallback(async (id) => {
     await api.del(`/usuarios/${id}`);
     setProfessores((lista) => lista.filter((item) => !idsIguais(item.id, id)));
+  }, []);
+
+  const atualizarProfessor = useCallback(async (id, { nome, email, disciplina }) => {
+    const atualizado = normalizarProfessor(await api.put(`/usuarios/${id}`, { nome, email, disciplina: disciplina || null }));
+    setProfessores((lista) => lista.map((item) => (idsIguais(item.id, id) ? atualizado : item)));
+    return atualizado;
   }, []);
 
   const adicionarTipoAvaliacao = useCallback(async ({ nome, icone, cor, modo, descricao }) => {
@@ -351,10 +465,89 @@ export function ProvedorDados({ children }) {
     return criada;
   }, [usuario]);
 
+  const atualizarAvaliacao = useCallback(async (id, { titulo, tipo, data, trimestre, peso, publicada, descricao }) => {
+    const atual = avaliacoes.find((item) => idsIguais(item.id, id));
+    const atualizada = normalizarAvaliacao(await api.put(`/avaliacoes/${id}`, {
+      titulo,
+      tipo_id: tipo,
+      data_aplicacao: data,
+      trimestre,
+      peso,
+      publicada: publicada ? 1 : 0,
+      descricao,
+    }));
+    setAvaliacoes((lista) => lista.map((item) => (
+      idsIguais(item.id, id) ? { ...atualizada, questoes: atual?.questoes || [] } : item
+    )));
+    return atualizada;
+  }, [avaliacoes]);
+
   const removerAvaliacao = useCallback(async (id) => {
     await api.del(`/avaliacoes/${id}`);
     setAvaliacoes((lista) => lista.filter((item) => !idsIguais(item.id, id)));
     setResultados((lista) => lista.filter((item) => !idsIguais(item.avaliacaoId, id)));
+  }, []);
+
+  const adicionarQuestao = useCallback(async ({ avaliacaoId, enunciado, competencia, peso, ordem }) => {
+    const criada = normalizarQuestao(await api.post('/questoes', {
+      avaliacao_id: avaliacaoId,
+      enunciado,
+      competencia: competencia || null,
+      peso: peso || 1,
+      ordem: ordem || 1,
+    }));
+    setAvaliacoes((lista) => lista.map((item) => (
+      idsIguais(item.id, avaliacaoId)
+        ? { ...item, questoes: [...item.questoes, criada].sort((a, b) => a.ordem - b.ordem) }
+        : item
+    )));
+    return criada;
+  }, []);
+
+  const atualizarQuestao = useCallback(async (id, avaliacaoId, { enunciado, competencia, peso, ordem }) => {
+    const atualizada = normalizarQuestao(await api.put(`/questoes/${id}`, {
+      enunciado, competencia: competencia || null, peso, ordem,
+    }));
+    setAvaliacoes((lista) => lista.map((item) => (
+      idsIguais(item.id, avaliacaoId)
+        ? { ...item, questoes: item.questoes.map((q) => (idsIguais(q.id, id) ? atualizada : q)).sort((a, b) => a.ordem - b.ordem) }
+        : item
+    )));
+    return atualizada;
+  }, []);
+
+  const removerQuestao = useCallback(async (id, avaliacaoId) => {
+    await api.del(`/questoes/${id}`);
+    setAvaliacoes((lista) => lista.map((item) => (
+      idsIguais(item.id, avaliacaoId)
+        ? { ...item, questoes: item.questoes.filter((q) => !idsIguais(q.id, id)) }
+        : item
+    )));
+  }, []);
+
+  const adicionarConteudo = useCallback(async ({ turmaId, titulo, descricao, link }) => {
+    const criado = normalizarConteudo(await api.post('/conteudos', {
+      turma_id: turmaId,
+      professor_id: usuario?.id || null,
+      titulo,
+      descricao: descricao || null,
+      link: link || null,
+    }));
+    setConteudos((lista) => [criado, ...lista]);
+    return criado;
+  }, [usuario]);
+
+  const atualizarConteudo = useCallback(async (id, { titulo, descricao, link }) => {
+    const atualizado = normalizarConteudo(await api.put(`/conteudos/${id}`, {
+      titulo, descricao: descricao || null, link: link || null,
+    }));
+    setConteudos((lista) => lista.map((item) => (idsIguais(item.id, id) ? atualizado : item)));
+    return atualizado;
+  }, []);
+
+  const removerConteudo = useCallback(async (id) => {
+    await api.del(`/conteudos/${id}`);
+    setConteudos((lista) => lista.filter((item) => !idsIguais(item.id, id)));
   }, []);
 
   const salvarResultado = useCallback(async (avaliacaoId, alunoId, dados) => {
@@ -378,27 +571,37 @@ export function ProvedorDados({ children }) {
   }, []);
 
   const valor = useMemo(() => ({
-    professores, alunos, instituicoes, turmas, avaliacoes, resultados, tiposAvaliacao, mencoes,
-    carregandoDados, erroDados, recarregarDados,
-    buscarInstituicaoPorId, buscarTurmaPorId, buscarTurmasPorInstituicao, buscarAlunoPorId,
-    buscarAlunosPorTurma, buscarAvaliacoesPorTurma, buscarAvaliacaoPorId,
+    professores, alunos, instituicoes, disciplinas, turmas, avaliacoes, resultados, tiposAvaliacao, mencoes, conteudos,
+    carregandoDados, carregandoInicial, erroDados, recarregarDados,
+    buscarInstituicaoPorId, buscarDisciplinaPorId, buscarDisciplinasPorInstituicao,
+    buscarTurmaPorId, buscarTurmasPorInstituicao, buscarAlunoPorId,
+    buscarAlunosPorTurma, buscarAvaliacoesPorTurma, buscarAvaliacaoPorId, buscarConteudosPorTurma,
     buscarResultadoPorAvaliacaoEAluno, buscarResultadosPorAvaliacao, buscarTipoPorId, buscarMencaoPorCodigo,
-    adicionarInstituicao, removerInstituicao, adicionarTurma,
-    adicionarAluno, removerAluno, adicionarProfessor, removerProfessor,
+    adicionarInstituicao, removerInstituicao, atualizarInstituicao,
+    adicionarDisciplina, atualizarDisciplina, removerDisciplina,
+    adicionarTurma, atualizarTurma, removerTurma,
+    adicionarAluno, removerAluno, atualizarAluno, adicionarProfessor, removerProfessor, atualizarProfessor,
     adicionarTipoAvaliacao, atualizarTipoAvaliacao, removerTipoAvaliacao,
     adicionarMencao, atualizarMencao, removerMencao,
-    adicionarAvaliacao, removerAvaliacao, salvarResultado,
+    adicionarAvaliacao, atualizarAvaliacao, removerAvaliacao, salvarResultado,
+    adicionarQuestao, atualizarQuestao, removerQuestao,
+    adicionarConteudo, atualizarConteudo, removerConteudo,
   }), [
-    professores, alunos, instituicoes, turmas, avaliacoes, resultados, tiposAvaliacao, mencoes,
-    carregandoDados, erroDados, recarregarDados,
-    buscarInstituicaoPorId, buscarTurmaPorId, buscarTurmasPorInstituicao, buscarAlunoPorId,
-    buscarAlunosPorTurma, buscarAvaliacoesPorTurma, buscarAvaliacaoPorId,
+    professores, alunos, instituicoes, disciplinas, turmas, avaliacoes, resultados, tiposAvaliacao, mencoes, conteudos,
+    carregandoDados, carregandoInicial, erroDados, recarregarDados,
+    buscarInstituicaoPorId, buscarDisciplinaPorId, buscarDisciplinasPorInstituicao,
+    buscarTurmaPorId, buscarTurmasPorInstituicao, buscarAlunoPorId,
+    buscarAlunosPorTurma, buscarAvaliacoesPorTurma, buscarAvaliacaoPorId, buscarConteudosPorTurma,
     buscarResultadoPorAvaliacaoEAluno, buscarResultadosPorAvaliacao, buscarTipoPorId, buscarMencaoPorCodigo,
-    adicionarInstituicao, removerInstituicao, adicionarTurma,
-    adicionarAluno, removerAluno, adicionarProfessor, removerProfessor,
+    adicionarInstituicao, removerInstituicao, atualizarInstituicao,
+    adicionarDisciplina, atualizarDisciplina, removerDisciplina,
+    adicionarTurma, atualizarTurma, removerTurma,
+    adicionarAluno, removerAluno, atualizarAluno, adicionarProfessor, removerProfessor, atualizarProfessor,
     adicionarTipoAvaliacao, atualizarTipoAvaliacao, removerTipoAvaliacao,
     adicionarMencao, atualizarMencao, removerMencao,
-    adicionarAvaliacao, removerAvaliacao, salvarResultado,
+    adicionarAvaliacao, atualizarAvaliacao, removerAvaliacao, salvarResultado,
+    adicionarQuestao, atualizarQuestao, removerQuestao,
+    adicionarConteudo, atualizarConteudo, removerConteudo,
   ]);
 
   return <ContextoDados.Provider value={valor}>{children}</ContextoDados.Provider>;

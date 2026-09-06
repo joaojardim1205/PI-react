@@ -10,29 +10,32 @@ import CartaoEntidade from '../../componentes/CartaoEntidade';
 import EntradaAnimada from '../../componentes/EntradaAnimada';
 
 /**
- * Painel do Coordenador (ADM).
- * Mostra estatísticas e atalhos para cadastrar professor / aluno / instituição.
+ * Painel da Administração.
+ * Mostra estatísticas de todas as instituições (o backend não restringe
+ * o papel ADMIN por instituição) e atalhos para gerenciar instituições e
+ * coordenadores, além de acesso direto às telas da Coordenação.
  */
 export default function TelaPainelAdmin() {
   const router = useRouter();
   const { usuario } = useAutenticacao();
-  const { professores, alunos, instituicoes, turmas } = useDados();
+  const { professores, alunos, instituicoes, turmas, recarregarDados } = useDados();
 
   const estatisticas = [
+    { rotulo: 'Instituições', valor: instituicoes.length, icone: 'business-outline', cor: Cores.amarelo },
     { rotulo: 'Professores', valor: professores.length, icone: 'people-outline', cor: Cores.azul },
     { rotulo: 'Alunos', valor: alunos.length, icone: 'school-outline', cor: Cores.verde },
-    { rotulo: 'Instituições', valor: instituicoes.length, icone: 'business-outline', cor: Cores.amarelo },
     { rotulo: 'Turmas', valor: turmas.length, icone: 'easel-outline', cor: Cores.coral },
   ];
 
   const acoes = [
-    { icone: 'person-add-outline', titulo: 'Cadastrar Professor', sub: 'Adicionar novo docente', cor: Cores.azul, rota: '/admin/cadastro-professor' },
-    { icone: 'school-outline', titulo: 'Cadastrar Aluno', sub: 'Matricular estudante', cor: Cores.verde, rota: '/admin/cadastro-aluno' },
-    { icone: 'business-outline', titulo: 'Instituições', sub: 'Gerenciar escolas', cor: Cores.amarelo, rota: '/admin/cadastro-instituicao' },
+    { icone: 'business-outline', titulo: 'Instituições', sub: 'Cadastrar e gerenciar escolas', cor: Cores.amarelo, rota: '/admin/cadastro-instituicao' },
+    { icone: 'shield-checkmark-outline', titulo: 'Coordenadores', sub: 'Cadastrar e gerenciar coordenações', cor: Cores.roxo, rota: '/admin/cadastro-coordenador' },
+    { icone: 'person-add-outline', titulo: 'Professores', sub: 'Área de Coordenação', cor: Cores.azul, rota: '/coordenacao/cadastro-professor' },
+    { icone: 'school-outline', titulo: 'Alunos', sub: 'Área de Coordenação', cor: Cores.verde, rota: '/coordenacao/cadastro-aluno' },
   ];
 
   return (
-    <LayoutApp titulo="Painel" subtitulo={`Bem-vindo, ${usuario?.nome?.split(' ')[0]}! Gerencie usuários e instituições.`}>
+    <LayoutApp titulo="Painel" subtitulo={`Bem-vindo, ${usuario?.nome?.split(' ')[0]}! Gerencie todo o sistema.`} aoAtualizar={recarregarDados}>
       <View style={e.gradeEstat}>
         {estatisticas.map((s, i) => (
           <EntradaAnimada key={s.rotulo} indice={i} style={e.colEstat}>

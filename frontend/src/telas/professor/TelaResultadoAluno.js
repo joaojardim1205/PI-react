@@ -1,7 +1,10 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const CHAVE_PREFERENCIAS = 'easyclass:preferencias';
 import { Cores, sombra, PaletaPersonalizada } from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
 import { ResultadoAvaliacao } from '../../modelos/Avaliacao';
@@ -33,13 +36,16 @@ export default function TelaResultadoAluno() {
   const mostrarNota = modo !== 'qualitativo';
   const mostrarMencao = modo !== 'quantitativo';
 
+  const totalQuestoes = avaliacao?.questoes?.length || 0;
+
   // estados editáveis
   const [nota, setNota] = useState(String(resultado.obterNota10()));
   const [mencaoSel, setMencaoSel] = useState(resultado.obterMencao());
   const [faltas, setFaltas] = useState(String(resultado.faltas || 0));
-  const [observacao, setObservacao] = useState(
-    resultado.observacao || resultado.gerarObservacaoAutomatica(aluno?.nome || 'O aluno')
-  );
+  const [observacao, setObservacao] = useState(resultado.observacao || '');
+  const [respostas, setRespostas] = useState(() => (
+    Array.from({ length: totalQuestoes }, (_, i) => Boolean(resultado.respostas?.[i]))
+  ));
   const [salvo, setSalvo] = useState(false);
   const [popupSair, setPopupSair] = useState(false);
   const [modalMencao, setModalMencao] = useState(false);
@@ -47,8 +53,29 @@ export default function TelaResultadoAluno() {
   const [erroMencao, setErroMencao] = useState('');
   const [erroSalvar, setErroSalvar] = useState('');
   const [sujo, setSujo] = useState(false);
+  const [salvando, setSalvando] = useState(false);
 
   const marcar = (setter) => (v) => { setter(v); setSalvo(false); setSujo(true); };
+
+  // Pré-preenche a observação automática ao abrir, se a preferência estiver ligada
+  // e ainda não houver observação salva para este resultado.
+  useEffect(() => {
+    if (resultado.observacao) return;
+    AsyncStorage.getItem(CHAVE_PREFERENCIAS)
+      .then((salvas) => {
+        const prefs = salvas ? JSON.parse(salvas) : {};
+        const obsAuto = prefs.obsAuto === undefined ? true : prefs.obsAuto;
+        if (obsAuto) setObservacao(resultado.gerarObservacaoAutomatica(aluno?.nome || 'O aluno'));
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [avaliacaoId, alunoId]);
+
+  const alternarResposta = (indice) => {
+    setRespostas((atual) => atual.map((v, i) => (i === indice ? !v : v)));
+    setSalvo(false);
+    setSujo(true);
+  };
 
   const tentarVoltar = useCallback(() => {
     if (sujo && !salvo) setPopupSair(true);
@@ -71,6 +98,7 @@ export default function TelaResultadoAluno() {
   const corNota = notaNum >= 6 ? Cores.primaria : Cores.coral;
 
   const salvar = async () => {
+    setSalvando(true);
     try {
       setErroSalvar('');
       await salvarResultado(avaliacaoId, alunoId, {
@@ -78,6 +106,7 @@ export default function TelaResultadoAluno() {
         mencao: mostrarMencao ? mencaoSel : null,
         faltas: parseInt(faltas, 10) || 0,
         observacao,
+        respostas: totalQuestoes > 0 ? respostas : undefined,
       });
       setSalvo(true);
       setSujo(false);
@@ -85,6 +114,8 @@ export default function TelaResultadoAluno() {
     } catch (falha) {
       setSalvo(false);
       setErroSalvar(falha.message || 'Não foi possível salvar o resultado.');
+    } finally {
+      setSalvando(false);
     }
   };
 
@@ -133,10 +164,10 @@ export default function TelaResultadoAluno() {
         <View style={e.resumoEsq}>
           <Text style={e.resumoRotulo}>Matrícula</Text>
           <Text style={e.resumoValor}>{aluno.matricula}</Text>
-          {avaliacao.questoes.length > 0 && (
+          {totalQuestoes > 0 && (
             <>
               <Text style={[e.resumoRotulo, { marginTop: 10 }]}>Acertos</Text>
-              <Text style={e.resumoValor}>{resultado.obterQuantidadeCorretas()} / {resultado.obterTotal()}</Text>
+              <Text style={e.resumoValor}>{respostas.filter(Boolean).length} / {totalQuestoes}</Text>
             </>
           )}
         </View>
@@ -238,20 +269,21 @@ export default function TelaResultadoAluno() {
       </View>
 
       {/* DESEMPENHO POR QUESTÃO */}
-      {avaliacao.questoes.length > 0 && (
+      {totalQuestoes > 0 && (
         <>
           <Text style={e.secaoTitulo}>Desempenho por questão</Text>
+          <Text style={e.dicaQuestoes}>Toque em uma questão para marcar certo ou errado.</Text>
           <View style={e.listaQuestoes}>
             {avaliacao.questoes.map((q, idx) => {
-              const correta = resultado.respostas[idx];
+              const correta = respostas[idx];
               return (
-                <View key={q.id} style={e.linhaQuestao}>
+                <TouchableOpacity key={q.id} style={e.linhaQuestao} onPress={() => alternarResposta(idx)} activeOpacity={0.7}>
                   <Text style={e.qNumero}>{String(idx + 1).padStart(2, '0')}</Text>
                   <Text style={e.qTexto} numberOfLines={2}>{q.enunciado}</Text>
                   <View style={[e.qStatus, { backgroundColor: correta ? Cores.verde : Cores.coral }]}>
                     <Ionicons name={correta ? 'checkmark' : 'close'} size={16} color={Cores.branco} />
                   </View>
-                </View>
+                </TouchableOpacity>
               );
             })}
           </View>
@@ -286,6 +318,7 @@ export default function TelaResultadoAluno() {
         icone="save-outline"
         variante="sucesso"
         aoPressionar={salvar}
+        carregando={salvando}
         style={{ marginTop: 18 }}
       />
       {erroSalvar ? <Text style={e.erroSalvar}>{erroSalvar}</Text> : null}
@@ -364,7 +397,8 @@ const e = StyleSheet.create({
   },
   mencaoCodigo: { fontSize: 20, fontWeight: '900' },
   mencaoNome: { fontSize: 11, fontWeight: '700', marginTop: 2, textAlign: 'center' },
-  secaoTitulo: { fontSize: 16, fontWeight: '800', color: Cores.primaria, marginBottom: 12 },
+  secaoTitulo: { fontSize: 16, fontWeight: '800', color: Cores.primaria, marginBottom: 2 },
+  dicaQuestoes: { fontSize: 11, color: Cores.textoClaro, marginBottom: 10 },
   listaQuestoes: { gap: 8, marginBottom: 16 },
   linhaQuestao: {
     flexDirection: 'row', alignItems: 'center', gap: 10,

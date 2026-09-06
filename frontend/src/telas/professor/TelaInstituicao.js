@@ -1,50 +1,79 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Cores } from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
+import { useToast } from '../../contextos/ContextoToast';
 import LayoutApp from '../../componentes/LayoutApp';
 import CartaoEntidade from '../../componentes/CartaoEntidade';
 import EntradaAnimada from '../../componentes/EntradaAnimada';
+import EstadoVazio from '../../componentes/EstadoVazio';
 import ModalFormulario from '../../componentes/ModalFormulario';
 import Campo from '../../componentes/Campo';
 import Botao from '../../componentes/Botao';
 
+const FORM_VAZIO = { nome: '', serie: 'Ensino Médio' };
+
 /**
- * Página da instituição: mostra as turmas vinculadas.
+ * Página da instituição: mostra as turmas vinculadas, com criação e edição.
  */
 export default function TelaInstituicao() {
   const router = useRouter();
   const { instituicaoId } = useLocalSearchParams();
-  const { buscarInstituicaoPorId, buscarTurmasPorInstituicao, buscarAlunosPorTurma, adicionarTurma } = useDados();
+  const {
+    buscarInstituicaoPorId, buscarTurmasPorInstituicao, buscarAlunosPorTurma,
+    adicionarTurma, atualizarTurma, recarregarDados,
+  } = useDados();
+  const { mostrarToast } = useToast();
 
   const instituicao = buscarInstituicaoPorId(instituicaoId);
   const minhasTurmas = buscarTurmasPorInstituicao(instituicaoId);
 
   const [modalAberto, setModalAberto] = useState(false);
-  const [form, setForm] = useState({ nome: '', serie: 'Ensino Médio' });
+  const [editandoId, setEditandoId] = useState(null);
+  const [form, setForm] = useState(FORM_VAZIO);
   const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  const abrirNovo = () => {
+    setEditandoId(null);
+    setForm(FORM_VAZIO);
+    setErro('');
+    setModalAberto(true);
+  };
+
+  const abrirEdicao = (turma) => {
+    setEditandoId(turma.id);
+    setForm({ nome: turma.nome, serie: turma.serie });
+    setErro('');
+    setModalAberto(true);
+  };
 
   const salvarTurma = async () => {
     if (!form.nome.trim()) { setErro('Informe o nome da turma.'); return; }
+    setSalvando(true);
     try {
       setErro('');
-      await adicionarTurma({ nome: form.nome.trim(), serie: form.serie || 'Ensino Médio', instituicaoId });
-      setForm({ nome: '', serie: 'Ensino Médio' });
+      if (editandoId) {
+        await atualizarTurma(editandoId, { nome: form.nome.trim(), serie: form.serie || 'Ensino Médio' });
+        mostrarToast('Turma atualizada.');
+      } else {
+        await adicionarTurma({ nome: form.nome.trim(), serie: form.serie || 'Ensino Médio', instituicaoId });
+        mostrarToast('Turma criada.');
+      }
+      setForm(FORM_VAZIO);
       setModalAberto(false);
     } catch (falha) {
-      setErro(falha.message || 'Não foi possível cadastrar a turma.');
+      setErro(falha.message || 'Não foi possível salvar a turma.');
+    } finally {
+      setSalvando(false);
     }
   };
 
   if (!instituicao) {
     return (
       <LayoutApp titulo="Instituição" podeVoltar>
-        <View style={e.vazio}>
-          <Ionicons name="alert-circle-outline" size={48} color={Cores.textoClaro} />
-          <Text style={e.vazioTexto}>Instituição não encontrada.</Text>
-        </View>
+        <EstadoVazio icone="alert-circle-outline" titulo="Instituição não encontrada" />
       </LayoutApp>
     );
   }
@@ -54,14 +83,16 @@ export default function TelaInstituicao() {
       titulo={instituicao.nome}
       subtitulo={instituicao.endereco || 'Selecione uma turma'}
       podeVoltar
-      acaoDireita={{ icone: 'add', aoPressionar: () => setModalAberto(true) }}
+      acaoDireita={{ icone: 'add', aoPressionar: abrirNovo }}
+      aoAtualizar={recarregarDados}
     >
       {minhasTurmas.length === 0 ? (
-        <View style={e.vazio}>
-          <Ionicons name="folder-open-outline" size={48} color={Cores.textoClaro} />
-          <Text style={e.vazioTexto}>Nenhuma turma cadastrada nesta instituição.</Text>
-          <Botao titulo="Adicionar Turma" icone="add" aoPressionar={() => setModalAberto(true)} style={{ marginTop: 16 }} />
-        </View>
+        <EstadoVazio
+          icone="folder-open-outline"
+          titulo="Nenhuma turma cadastrada"
+          mensagem="Crie a primeira turma desta instituição."
+          acao={{ titulo: 'Adicionar Turma', icone: 'add', aoPressionar: abrirNovo }}
+        />
       ) : (
         <View style={e.grade}>
           {minhasTurmas.map((t, i) => (
@@ -73,22 +104,27 @@ export default function TelaInstituicao() {
                 corBorda={Cores.azul}
                 emblema={buscarAlunosPorTurma(t.id).length}
                 aoPressionar={() => router.navigate(`/professor/turma/${t.id}`)}
+                aoEditar={() => abrirEdicao(t)}
               />
             </EntradaAnimada>
           ))}
           <EntradaAnimada indice={minhasTurmas.length} style={e.coluna}>
-            <CartaoEntidade ehAdicionar titulo="Adicionar Turma" subtitulo="Nova turma" aoPressionar={() => setModalAberto(true)} />
+            <CartaoEntidade ehAdicionar titulo="Adicionar Turma" subtitulo="Nova turma" aoPressionar={abrirNovo} />
           </EntradaAnimada>
         </View>
       )}
 
-      <ModalFormulario visivel={modalAberto} aoFechar={() => setModalAberto(false)} titulo="Nova Turma">
+      <ModalFormulario
+        visivel={modalAberto}
+        aoFechar={() => setModalAberto(false)}
+        titulo={editandoId ? 'Editar Turma' : 'Nova Turma'}
+      >
         <Campo rotulo="Nome da Turma" valor={form.nome} aoMudar={(v) => setForm(p => ({ ...p, nome: v }))} placeholder="Ex: 2º AM" />
         <Campo rotulo="Série" valor={form.serie} aoMudar={(v) => setForm(p => ({ ...p, serie: v }))} placeholder="Ex: Ensino Médio" />
         {erro ? <Text style={e.erro}>{erro}</Text> : null}
         <View style={e.acoesModal}>
           <Botao titulo="Cancelar" variante="contorno" aoPressionar={() => setModalAberto(false)} style={{ flex: 1 }} />
-          <Botao titulo="Salvar" aoPressionar={salvarTurma} style={{ flex: 1 }} />
+          <Botao titulo={editandoId ? 'Salvar' : 'Criar'} aoPressionar={salvarTurma} carregando={salvando} style={{ flex: 1 }} />
         </View>
       </ModalFormulario>
     </LayoutApp>
@@ -98,8 +134,6 @@ export default function TelaInstituicao() {
 const e = StyleSheet.create({
   grade: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
   coluna: { width: '50%', padding: 6 },
-  vazio: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  vazioTexto: { color: Cores.textoClaro, marginTop: 10, fontSize: 14, textAlign: 'center' },
   erro: { color: Cores.coral, fontSize: 12, marginTop: 4 },
   acoesModal: { flexDirection: 'row', gap: 10, marginTop: 8 },
 });

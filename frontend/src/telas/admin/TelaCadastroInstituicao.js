@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Cores } from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
+import { useToast } from '../../contextos/ContextoToast';
 import LayoutApp from '../../componentes/LayoutApp';
 import LinhaLista from '../../componentes/LinhaLista';
 import EntradaAnimada from '../../componentes/EntradaAnimada';
+import EstadoVazio from '../../componentes/EstadoVazio';
 import ModalFormulario from '../../componentes/ModalFormulario';
 import Campo from '../../componentes/Campo';
 import Botao from '../../componentes/Botao';
@@ -15,28 +17,58 @@ import PopupConfirmacao from '../../componentes/PopupConfirmacao';
 const FORM_VAZIO = { nome: '', endereco: '', cor: Cores.azul };
 
 /**
- * Tela do Coordenador para cadastrar e gerenciar instituições.
- * (Movida da área do professor para a área administrativa.)
+ * Tela da Administração para cadastrar, editar e gerenciar instituições.
+ * Exclusiva do papel ADMIN — a Coordenação não tem acesso.
  */
 export default function TelaCadastroInstituicao() {
-  const { instituicoes, buscarTurmasPorInstituicao, adicionarInstituicao, removerInstituicao } = useDados();
+  const {
+    instituicoes, buscarTurmasPorInstituicao,
+    adicionarInstituicao, atualizarInstituicao, removerInstituicao, recarregarDados,
+  } = useDados();
+  const { mostrarToast } = useToast();
 
   const [modalAberto, setModalAberto] = useState(false);
+  const [editandoId, setEditandoId] = useState(null);
   const [form, setForm] = useState(FORM_VAZIO);
   const [erro, setErro] = useState('');
   const [paraExcluir, setParaExcluir] = useState(null);
+  const [salvando, setSalvando] = useState(false);
 
   const definir = (chave) => (valor) => setForm(p => ({ ...p, [chave]: valor }));
 
-  const cadastrar = async () => {
+  const abrirNovo = () => {
+    setEditandoId(null);
+    setForm(FORM_VAZIO);
+    setErro('');
+    setModalAberto(true);
+  };
+
+  const abrirEdicao = (inst) => {
+    setEditandoId(inst.id);
+    setForm({ nome: inst.nome, endereco: inst.endereco, cor: inst.cor });
+    setErro('');
+    setModalAberto(true);
+  };
+
+  const salvar = async () => {
     if (!form.nome.trim()) { setErro('Informe o nome da instituição.'); return; }
+    setSalvando(true);
     try {
       setErro('');
-      await adicionarInstituicao({ nome: form.nome.trim(), endereco: form.endereco.trim(), cor: form.cor });
+      const dados = { nome: form.nome.trim(), endereco: form.endereco.trim(), cor: form.cor };
+      if (editandoId) {
+        await atualizarInstituicao(editandoId, dados);
+        mostrarToast('Instituição atualizada.');
+      } else {
+        await adicionarInstituicao(dados);
+        mostrarToast('Instituição cadastrada.');
+      }
       setForm(FORM_VAZIO);
       setModalAberto(false);
     } catch (falha) {
-      setErro(falha.message || 'Não foi possível cadastrar a instituição.');
+      setErro(falha.message || 'Não foi possível salvar a instituição.');
+    } finally {
+      setSalvando(false);
     }
   };
 
@@ -44,13 +76,15 @@ export default function TelaCadastroInstituicao() {
     <LayoutApp
       titulo="Instituições"
       subtitulo="Cadastre e gerencie as escolas da rede."
-      acaoDireita={{ icone: 'add', aoPressionar: () => { setErro(''); setModalAberto(true); } }}
+      acaoDireita={{ icone: 'add', aoPressionar: abrirNovo }}
+      aoAtualizar={recarregarDados}
     >
       {instituicoes.length === 0 ? (
-        <View style={e.vazio}>
-          <Ionicons name="business-outline" size={44} color={Cores.textoClaro} />
-          <Text style={e.vazioTexto}>Nenhuma instituição cadastrada.</Text>
-        </View>
+        <EstadoVazio
+          icone="business-outline"
+          titulo="Nenhuma instituição cadastrada"
+          mensagem="Cadastre a primeira escola da rede."
+        />
       ) : (
         <View style={{ gap: 10 }}>
           {instituicoes.map((inst, i) => (
@@ -61,11 +95,17 @@ export default function TelaCadastroInstituicao() {
                 titulo={inst.nome}
                 subtitulo={`${inst.endereco || 'Sem endereço'} · ${buscarTurmasPorInstituicao(inst.id).length} turmas`}
                 mostrarSeta={false}
+                aoPressionar={() => abrirEdicao(inst)}
                 direita={
-                  <Ionicons
-                    name="trash-outline" size={20} color={Cores.coral}
-                    onPress={() => setParaExcluir(inst.id)} style={{ paddingHorizontal: 6 }}
-                  />
+                  <View style={e.acoesLinha}>
+                    <Ionicons name="create-outline" size={20} color={Cores.textoClaro} />
+                    <TouchableOpacity
+                      onPress={() => setParaExcluir(inst.id)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Ionicons name="trash-outline" size={20} color={Cores.coral} />
+                    </TouchableOpacity>
+                  </View>
                 }
               />
             </EntradaAnimada>
@@ -73,7 +113,11 @@ export default function TelaCadastroInstituicao() {
         </View>
       )}
 
-      <ModalFormulario visivel={modalAberto} aoFechar={() => setModalAberto(false)} titulo="Nova Instituição">
+      <ModalFormulario
+        visivel={modalAberto}
+        aoFechar={() => setModalAberto(false)}
+        titulo={editandoId ? 'Editar Instituição' : 'Nova Instituição'}
+      >
         <View style={e.previa}>
           <View style={[e.previaIcone, { backgroundColor: form.cor }]}>
             <Ionicons name="business" size={26} color={Cores.branco} />
@@ -86,7 +130,7 @@ export default function TelaCadastroInstituicao() {
         {erro ? <Text style={e.erro}>{erro}</Text> : null}
         <View style={e.acoesModal}>
           <Botao titulo="Cancelar" variante="contorno" aoPressionar={() => setModalAberto(false)} style={{ flex: 1 }} />
-          <Botao titulo="Cadastrar" aoPressionar={cadastrar} cor={form.cor} style={{ flex: 1 }} />
+          <Botao titulo={editandoId ? 'Salvar' : 'Cadastrar'} aoPressionar={salvar} carregando={salvando} cor={form.cor} style={{ flex: 1 }} />
         </View>
       </ModalFormulario>
 
@@ -96,9 +140,10 @@ export default function TelaCadastroInstituicao() {
         aoConfirmar={async () => {
           try {
             await removerInstituicao(paraExcluir);
+            mostrarToast('Instituição removida.');
             setParaExcluir(null);
           } catch (falha) {
-            setErro(falha.message || 'Não foi possível excluir a instituição.');
+            mostrarToast(falha.message || 'Não foi possível excluir a instituição.', 'erro');
             setParaExcluir(null);
           }
         }}
@@ -109,8 +154,7 @@ export default function TelaCadastroInstituicao() {
 }
 
 const e = StyleSheet.create({
-  vazio: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  vazioTexto: { color: Cores.textoClaro, marginTop: 10, fontSize: 14 },
+  acoesLinha: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 6 },
   previa: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: Cores.fundoCartao, borderRadius: 14, padding: 14, marginBottom: 16 },
   previaIcone: { width: 50, height: 50, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
   previaNome: { flex: 1, fontSize: 16, fontWeight: '800', color: Cores.texto },

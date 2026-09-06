@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Cores, sombra } from '../estilos/tema';
 import PressavelAnimado from './PressavelAnimado';
@@ -16,6 +16,7 @@ export default function CartaoEntidade({
   ehAdicionar = false,
   corBorda,
   emblema,   // texto opcional no canto (ex.: contagem)
+  aoEditar,  // função opcional: mostra um botão de editar no canto oposto ao emblema
 }) {
   if (ehAdicionar) {
     return (
@@ -38,6 +39,15 @@ export default function CartaoEntidade({
         <View style={[e.emblema, { backgroundColor: corBorda || Cores.primaria }]}>
           <Text style={e.emblemaTexto}>{emblema}</Text>
         </View>
+      ) : null}
+      {aoEditar ? (
+        <TouchableOpacity
+          style={e.botaoEditar}
+          onPress={aoEditar}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Ionicons name="create-outline" size={16} color={Cores.textoClaro} />
+        </TouchableOpacity>
       ) : null}
       <View style={[e.iconeCirculo, { backgroundColor: (corBorda || Cores.primaria) + '1F' }]}>
         <Ionicons name={icone} size={26} color={corBorda || Cores.primaria} />
@@ -77,6 +87,12 @@ const e = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
   },
   emblemaTexto: { color: Cores.branco, fontWeight: '800', fontSize: 12 },
+  botaoEditar: {
+    position: 'absolute', top: 10, left: 10,
+    width: 26, height: 26, borderRadius: 13,
+    justifyContent: 'center', alignItems: 'center',
+    backgroundColor: Cores.fundoCartao,
+  },
   iconeCirculo: {
     width: 52,
     height: 52,

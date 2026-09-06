@@ -1,0 +1,5 @@
+# Claude Flow / Claude Code local runtime state (machine-specific, not project source)
+.claude-flow/
+.claude/settings.local.json
+.claude/proven-config.json
+.claude/.proven-config-version

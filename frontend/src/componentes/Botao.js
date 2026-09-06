@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Animated, Pressable, Text, View, StyleSheet } from 'react-native';
+import { Animated, Pressable, Text, View, StyleSheet, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Cores, sombra } from '../estilos/tema';
 
@@ -16,10 +16,13 @@ export default function Botao({
   style,
   textoStyle,
   desabilitado = false,
+  carregando = false,
 }) {
   const anim = useRef(new Animated.Value(1)).current;
   const animar = (para) =>
     Animated.spring(anim, { toValue: para, useNativeDriver: true, speed: 50, bounciness: 4 }).start();
+
+  const bloqueado = desabilitado || carregando;
 
   const corFundo =
     variante === 'primario' ? (cor || Cores.primaria) :
@@ -41,10 +44,10 @@ export default function Botao({
 
   return (
     <Pressable
-      onPress={desabilitado ? undefined : aoPressionar}
-      onPressIn={() => !desabilitado && animar(0.95)}
-      onPressOut={() => !desabilitado && animar(1)}
-      disabled={desabilitado}
+      onPress={bloqueado ? undefined : aoPressionar}
+      onPressIn={() => !bloqueado && animar(0.95)}
+      onPressOut={() => !bloqueado && animar(1)}
+      disabled={bloqueado}
       style={style}
     >
       <Animated.View
@@ -52,14 +55,18 @@ export default function Botao({
           e.base,
           { backgroundColor: corFundo, borderColor: corBorda },
           ehSolido && sombra(3),
-          desabilitado && { opacity: 0.5 },
+          bloqueado && { opacity: 0.5 },
           { transform: [{ scale: anim }] },
         ]}
       >
-        <View style={e.conteudo}>
-          {icone ? <Ionicons name={icone} size={17} color={corTexto} style={{ marginRight: 7 }} /> : null}
-          <Text style={[e.texto, { color: corTexto }, textoStyle]}>{titulo}</Text>
-        </View>
+        {carregando ? (
+          <ActivityIndicator size="small" color={corTexto} />
+        ) : (
+          <View style={e.conteudo}>
+            {icone ? <Ionicons name={icone} size={17} color={corTexto} style={{ marginRight: 7 }} /> : null}
+            <Text style={[e.texto, { color: corTexto }, textoStyle]}>{titulo}</Text>
+          </View>
+        )}
       </Animated.View>
     </Pressable>
   );

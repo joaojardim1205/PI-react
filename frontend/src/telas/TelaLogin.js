@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  View, Text, TouchableOpacity, StyleSheet, ScrollView,
+  View, Text, StyleSheet, ScrollView,
   KeyboardAvoidingView, Platform, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,16 +12,16 @@ import Logo from '../componentes/Logo';
 import Campo from '../componentes/Campo';
 import Botao from '../componentes/Botao';
 
-/*  
-   Professor: professor@easyclass.com / 123456
-   ADM:       admin@easyclass.com / 123456
+/**
+ * Tela de login única. O papel (professor, coordenação ou administração)
+ * vem do backend a partir das credenciais — o redirecionamento para a
+ * área correta acontece automaticamente em `app/_layout.js`.
  */
 export default function TelaLogin() {
   const { entrar } = useAutenticacao();
   const { width } = useWindowDimensions();
   const tamCurva = width >= 640 ? 200 : 150;
 
-  const [papel, setPapel] = useState('professor'); // 'professor' | 'admin'
   const [usuario, setUsuario] = useState('');
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState('');
@@ -29,7 +29,7 @@ export default function TelaLogin() {
   const aoEntrar = async () => {
     setErro('');
     try {
-      const u = await entrar(usuario.trim(), senha, papel);
+      const u = await entrar(usuario.trim(), senha);
       if (!u) setErro('E-mail ou senha inválidos.');
     } catch (falha) {
       setErro(falha.message || 'Não foi possível conectar ao servidor.');
@@ -52,29 +52,12 @@ export default function TelaLogin() {
             <Logo />
             <Text style={e.titulo}>login</Text>
 
-            {/* Abas de papel */}
-            <View style={e.abas}>
-              <TouchableOpacity
-                style={[e.aba, papel === 'professor' && { backgroundColor: Cores.primaria }]}
-                onPress={() => setPapel('professor')}
-                activeOpacity={0.8}
-              >
-                <Text style={[e.abaTexto, papel === 'professor' && e.abaTextoAtivo]}>Professor</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[e.aba, papel === 'admin' && { backgroundColor: Cores.sidebarAdmin }]}
-                onPress={() => setPapel('admin')}
-                activeOpacity={0.8}
-              >
-                <Text style={[e.abaTexto, papel === 'admin' && e.abaTextoAtivo]}>Coordenador</Text>
-              </TouchableOpacity>
-            </View>
-
             <Campo
-              rotulo={papel === 'admin' ? 'E-mail do Coordenador' : 'E-mail do Professor'}
+              rotulo="E-mail"
               valor={usuario}
               aoMudar={setUsuario}
               placeholder="email@escola.com"
+              tipoTeclado="email-address"
             />
             <Campo
               rotulo="Sua senha"
@@ -87,14 +70,14 @@ export default function TelaLogin() {
             {erro ? <Text style={e.erro}>{erro}</Text> : null}
 
             <Botao
-              titulo={papel === 'admin' ? 'Entrar como Coordenador' : 'Entrar'}
+              titulo="Entrar"
               aoPressionar={aoEntrar}
-              cor={papel === 'admin' ? Cores.sidebarAdmin : Cores.primaria}
+              cor={Cores.primaria}
               style={{ marginTop: 16 }}
             />
 
             <Text style={e.aviso}>
-              O cadastro de professores é feito pela Coordenação.
+              O acesso é liberado pela Coordenação ou Administração da sua instituição.
             </Text>
           </View>
         </ScrollView>
@@ -111,22 +94,6 @@ const e = StyleSheet.create({
     fontSize: 48, fontWeight: '900', color: Cores.texto,
     textAlign: 'center', marginTop: 8, marginBottom: 18, letterSpacing: -1.5,
   },
-  abas: {
-    flexDirection: 'row',
-    backgroundColor: Cores.fundoInput,
-    borderRadius: 10,
-    padding: 4,
-    marginBottom: 16,
-  },
-  aba: { flex: 1, paddingVertical: 9, borderRadius: 8, alignItems: 'center' },
-  abaAtiva: { backgroundColor: Cores.primaria },
-  abaTexto: { fontSize: 13, fontWeight: '700', color: Cores.textoClaro },
-  abaTextoAtivo: { color: Cores.branco },
   erro: { color: Cores.coral, fontSize: 12, marginTop: 8, textAlign: 'center' },
   aviso: { fontSize: 12, color: Cores.textoClaro, marginTop: 16, textAlign: 'center' },
-  credenciais: {
-    marginTop: 20, padding: 12, backgroundColor: Cores.fundoCartao, borderRadius: 10,
-  },
-  credTitulo: { color: Cores.primaria, fontWeight: '700', fontSize: 12, marginBottom: 4 },
-  credTexto: { fontSize: 12, color: Cores.textoClaro },
 });

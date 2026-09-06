@@ -1,44 +1,81 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Cores } from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
+import { useToast } from '../../contextos/ContextoToast';
 import LayoutApp from '../../componentes/LayoutApp';
 import LinhaLista from '../../componentes/LinhaLista';
 import EntradaAnimada from '../../componentes/EntradaAnimada';
+import EstadoVazio from '../../componentes/EstadoVazio';
 import { iniciaisDe } from '../../componentes/Avatar';
 import ModalFormulario from '../../componentes/ModalFormulario';
 import Campo from '../../componentes/Campo';
 import Botao from '../../componentes/Botao';
 import PopupConfirmacao from '../../componentes/PopupConfirmacao';
 
+const formVazio = (turmas) => ({ nome: '', email: '', matricula: '', turmaId: turmas[0]?.id || '' });
+
 /**
- * Tela do Coordenador para cadastrar e listar alunos.
+ * Tela do Coordenador para cadastrar, editar e listar alunos.
  */
 export default function TelaCadastroAluno() {
-  const { alunos, turmas, buscarTurmaPorId, adicionarAluno, removerAluno } = useDados();
+  const { alunos, turmas, buscarTurmaPorId, adicionarAluno, atualizarAluno, removerAluno, recarregarDados } = useDados();
+  const { mostrarToast } = useToast();
 
+  const [busca, setBusca] = useState('');
   const [modalAberto, setModalAberto] = useState(false);
-  const [form, setForm] = useState({ nome: '', email: '', matricula: '', turmaId: turmas[0]?.id || '' });
+  const [editandoId, setEditandoId] = useState(null);
+  const [form, setForm] = useState(() => formVazio(turmas));
   const [sucesso, setSucesso] = useState(null);
   const [paraExcluir, setParaExcluir] = useState(null);
   const [erroLocal, setErroLocal] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  const lista = useMemo(() => {
+    if (!busca.trim()) return alunos;
+    const q = busca.trim().toLowerCase();
+    return alunos.filter((a) => a.nome.toLowerCase().includes(q) || a.matricula.toLowerCase().includes(q));
+  }, [alunos, busca]);
 
   const definir = (chave) => (valor) => setForm((p) => ({ ...p, [chave]: valor }));
 
-  const cadastrar = async () => {
+  const abrirNovo = () => {
+    setEditandoId(null);
+    setForm(formVazio(turmas));
+    setErroLocal('');
+    setModalAberto(true);
+  };
+
+  const abrirEdicao = (aluno) => {
+    setEditandoId(aluno.id);
+    setForm({ nome: aluno.nome, email: aluno.email, matricula: aluno.matricula, turmaId: aluno.turmaId });
+    setErroLocal('');
+    setModalAberto(true);
+  };
+
+  const salvar = async () => {
     if (!form.nome || !form.matricula || !form.turmaId) {
       setErroLocal('Preencha nome, matrícula e selecione a turma.');
       return;
     }
+    setSalvando(true);
     try {
       setErroLocal('');
-      const novo = await adicionarAluno(form);
-      setSucesso(novo);
-      setForm({ nome: '', email: '', matricula: '', turmaId: turmas[0]?.id || '' });
-      setModalAberto(false);
+      if (editandoId) {
+        await atualizarAluno(editandoId, form);
+        mostrarToast('Aluno atualizado.');
+        setModalAberto(false);
+      } else {
+        const novo = await adicionarAluno(form);
+        setSucesso(novo);
+        setModalAberto(false);
+      }
+      setForm(formVazio(turmas));
     } catch (erro) {
-      setErroLocal(erro.message || 'Não foi possível cadastrar o aluno.');
+      setErroLocal(erro.message || 'Não foi possível salvar o aluno.');
+    } finally {
+      setSalvando(false);
     }
   };
 
@@ -46,33 +83,54 @@ export default function TelaCadastroAluno() {
     <LayoutApp
       titulo="Alunos"
       subtitulo="Gerencie os estudantes matriculados."
-      acaoDireita={{ icone: 'add', aoPressionar: () => { setErroLocal(''); setModalAberto(true); } }}
+      acaoDireita={{ icone: 'add', aoPressionar: abrirNovo }}
+      aoAtualizar={recarregarDados}
     >
-      <View style={{ gap: 10 }}>
-        {alunos.map((a, i) => {
-          const turma = buscarTurmaPorId(a.turmaId);
-          return (
-            <EntradaAnimada key={a.id} indice={i}>
-              <LinhaLista
-                iniciais={iniciaisDe(a.nome)}
-                corAvatar={Cores.verde}
-                titulo={a.nome}
-                subtitulo={`Matrícula: ${a.matricula} · ${turma?.nome || '—'}`}
-                mostrarSeta={false}
-                direita={
-                  <Ionicons
-                    name="trash-outline" size={20} color={Cores.coral}
-                    onPress={() => setParaExcluir(a.id)} style={{ paddingHorizontal: 6 }}
-                  />
-                }
-              />
-            </EntradaAnimada>
-          );
-        })}
-      </View>
+      <Campo valor={busca} aoMudar={setBusca} placeholder="🔍  Buscar por nome ou matrícula" />
 
-      {/* MODAL CADASTRO */}
-      <ModalFormulario visivel={modalAberto} aoFechar={() => setModalAberto(false)} titulo="Cadastro de aluno">
+      {lista.length === 0 ? (
+        <EstadoVazio
+          icone="school-outline"
+          titulo="Nenhum aluno encontrado"
+          mensagem={busca ? 'Tente outro termo de busca.' : 'Matricule o primeiro aluno da instituição.'}
+        />
+      ) : (
+        <View style={{ gap: 10 }}>
+          {lista.map((a, i) => {
+            const turma = buscarTurmaPorId(a.turmaId);
+            return (
+              <EntradaAnimada key={a.id} indice={i}>
+                <LinhaLista
+                  iniciais={iniciaisDe(a.nome)}
+                  corAvatar={Cores.verde}
+                  titulo={a.nome}
+                  subtitulo={`Matrícula: ${a.matricula} · ${turma?.nome || '—'}`}
+                  mostrarSeta={false}
+                  aoPressionar={() => abrirEdicao(a)}
+                  direita={
+                    <View style={e.acoesLinha}>
+                      <Ionicons name="create-outline" size={20} color={Cores.textoClaro} />
+                      <TouchableOpacity
+                        onPress={() => setParaExcluir(a.id)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Ionicons name="trash-outline" size={20} color={Cores.coral} />
+                      </TouchableOpacity>
+                    </View>
+                  }
+                />
+              </EntradaAnimada>
+            );
+          })}
+        </View>
+      )}
+
+      {/* MODAL CADASTRO / EDIÇÃO */}
+      <ModalFormulario
+        visivel={modalAberto}
+        aoFechar={() => setModalAberto(false)}
+        titulo={editandoId ? 'Editar aluno' : 'Cadastro de aluno'}
+      >
         <Campo rotulo="Nome Completo" valor={form.nome} aoMudar={definir('nome')} placeholder="Nome do aluno" />
         <Campo rotulo="E-mail" valor={form.email} aoMudar={definir('email')} placeholder="email@escola.com" tipoTeclado="email-address" />
         <Campo rotulo="Matrícula" valor={form.matricula} aoMudar={definir('matricula')} placeholder="2024XXX" />
@@ -95,7 +153,7 @@ export default function TelaCadastroAluno() {
 
         <View style={e.acoesModal}>
           <Botao titulo="Cancelar" variante="contorno" aoPressionar={() => setModalAberto(false)} style={{ flex: 1 }} />
-          <Botao titulo="Cadastrar" aoPressionar={cadastrar} variante="sucesso" style={{ flex: 1 }} />
+          <Botao titulo={editandoId ? 'Salvar' : 'Cadastrar'} aoPressionar={salvar} carregando={salvando} variante="sucesso" style={{ flex: 1 }} />
         </View>
       </ModalFormulario>
 
@@ -120,9 +178,10 @@ export default function TelaCadastroAluno() {
         aoConfirmar={async () => {
           try {
             await removerAluno(paraExcluir);
+            mostrarToast('Aluno removido.');
             setParaExcluir(null);
           } catch (erro) {
-            setErroLocal(erro.message || 'Não foi possível excluir o aluno.');
+            mostrarToast(erro.message || 'Não foi possível excluir o aluno.', 'erro');
             setParaExcluir(null);
           }
         }}
@@ -133,6 +192,7 @@ export default function TelaCadastroAluno() {
 }
 
 const e = StyleSheet.create({
+  acoesLinha: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 6 },
   rotuloTurma: { fontSize: 12, fontWeight: '700', color: Cores.texto, marginBottom: 8, marginTop: 2 },
   turmasLinha: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
   turmaBotao: {

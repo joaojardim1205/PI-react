@@ -2,41 +2,53 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Cores, sombra } from '../estilos/tema';
+import { Cores, sombra, corPorPapel } from '../estilos/tema';
 import { useAutenticacao } from '../contextos/ContextoAutenticacao';
 import LayoutApp from '../componentes/LayoutApp';
 import Avatar from '../componentes/Avatar';
 import Botao from '../componentes/Botao';
 import PopupConfirmacao from '../componentes/PopupConfirmacao';
 
+const ROTULO_PAPEL = {
+  professor: 'Professor(a)',
+  coordenacao: 'Coordenação',
+  admin: 'Administração',
+};
+const COR_BADGE_PAPEL = {
+  professor: Cores.azul,
+  coordenacao: Cores.amarelo,
+  admin: Cores.laranja,
+};
+
 /**
- * Tela de perfil do usuário logado (professor ou coordenador).
+ * Tela de perfil do usuário logado (professor, coordenação ou administração).
  */
 export default function TelaPerfil() {
   const router = useRouter();
   const { usuario, sair, obterIniciais } = useAutenticacao();
   const [popupSair, setPopupSair] = useState(false);
 
-  const ehAdmin = usuario?.papel === 'admin';
+  const papel = usuario?.papel || 'professor';
+  const ehProfessor = papel === 'professor';
 
   return (
     <LayoutApp titulo="Meu Perfil" subtitulo="Informações da sua conta no Easy Class">
       <View style={e.cartao}>
-        <Avatar iniciais={obterIniciais()} tamanho={88} cor={ehAdmin ? Cores.sidebarAdmin : Cores.primaria} />
+        <Avatar iniciais={obterIniciais()} tamanho={88} cor={corPorPapel(papel)} />
         <Text style={e.nome}>{usuario?.nome}</Text>
-        <View style={[e.papel, { backgroundColor: ehAdmin ? Cores.amarelo : Cores.azul }]}>
-          <Text style={e.papelTexto}>{ehAdmin ? 'Coordenador' : 'Professor(a)'}</Text>
+        <View style={[e.papel, { backgroundColor: COR_BADGE_PAPEL[papel] }]}>
+          <Text style={e.papelTexto}>{ROTULO_PAPEL[papel]}</Text>
         </View>
 
         <View style={e.lista}>
           <ItemPerfil icone="mail-outline" rotulo="E-mail" valor={usuario?.email} />
           <ItemPerfil icone="person-outline" rotulo="Usuário" valor={usuario?.usuario} />
-          {!ehAdmin && usuario?.disciplina ? (
+          {ehProfessor && usuario?.disciplina ? (
             <ItemPerfil icone="book-outline" rotulo="Disciplina" valor={usuario.disciplina} />
           ) : null}
         </View>
 
-        {!ehAdmin ? (
+        {ehProfessor ? (
           <Botao
             titulo="Configurações"
             icone="settings-outline"

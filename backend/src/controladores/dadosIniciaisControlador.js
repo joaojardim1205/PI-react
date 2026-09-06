@@ -1,15 +1,6 @@
 const { pool } = require('../config/bancoDados');
 const { assincrono, ok } = require('../util/resposta');
-
-function numero(valor) {
-  if (valor === null || valor === undefined || valor === '') return null;
-  const convertido = Number(valor);
-  return Number.isNaN(convertido) ? null : convertido;
-}
-
-function booleano(valor) {
-  return valor === true || valor === 1 || valor === '1';
-}
+const { numeroOuNulo: numero, booleano } = require('../util/numeros');
 
 function filtroInstituicao(req, alias = '') {
   if (req.usuario.role === 'ADMIN') return { sql: '', valores: [] };
@@ -35,6 +26,10 @@ const carregar = assincrono(async (req, res) => {
     escopoDireto.valores
   );
 
+  const [disciplinas] = await pool.query(
+    `SELECT * FROM disciplinas${escopoDireto.sql} ORDER BY nome`,
+    escopoDireto.valores
+  );
   const [turmas] = await pool.query(
     `SELECT * FROM turmas${escopoDireto.sql} ORDER BY nome`,
     escopoDireto.valores
@@ -56,6 +51,14 @@ const carregar = assincrono(async (req, res) => {
        FROM avaliacoes a
        JOIN turmas t ON t.id = a.turma_id${escopoTurma.sql}
       ORDER BY a.data_aplicacao DESC, a.id DESC`,
+    escopoTurma.valores
+  );
+
+  const [conteudos] = await pool.query(
+    `SELECT c.*
+       FROM conteudos c
+       JOIN turmas t ON t.id = c.turma_id${escopoTurma.sql}
+      ORDER BY c.created_at DESC, c.id DESC`,
     escopoTurma.valores
   );
 
@@ -105,13 +108,6 @@ const carregar = assincrono(async (req, res) => {
     detalhePorDesempenho.set(detalhe.desempenho_avaliacao_id, lista);
   }
 
-  const ordemQuestaoPorAvaliacao = new Map();
-  for (const questao of questoes) {
-    const lista = ordemQuestaoPorAvaliacao.get(questao.avaliacao_id) || [];
-    lista.push(questao.id);
-    ordemQuestaoPorAvaliacao.set(questao.avaliacao_id, lista);
-  }
-
   const dados = {
     instituicoes: instituicoes.map((item) => ({
       id: item.id,
@@ -133,6 +129,12 @@ const carregar = assincrono(async (req, res) => {
       papel: 'professor',
       ativo: booleano(item.ativo),
       fotoUrl: item.foto_url || null,
+    })),
+    disciplinas: disciplinas.map((item) => ({
+      id: item.id,
+      instituicaoId: item.instituicao_id,
+      nome: item.nome,
+      descricao: item.descricao || '',
     })),
     turmas: turmas.map((item) => ({
       id: item.id,
@@ -197,7 +199,7 @@ const carregar = assincrono(async (req, res) => {
       publicada: booleano(item.publicada),
     })),
     resultados: desempenhos.map((item) => {
-      const idsQuestoes = ordemQuestaoPorAvaliacao.get(item.avaliacao_id) || [];
+      const idsQuestoes = (questoesPorAvaliacao.get(item.avaliacao_id) || []).map((questao) => questao.id);
       const porQuestao = new Map(
         (detalhePorDesempenho.get(item.id) || []).map((detalhe) => [detalhe.questao_id, booleano(detalhe.acertou)])
       );
@@ -214,6 +216,15 @@ const carregar = assincrono(async (req, res) => {
         respostas: idsQuestoes.map((questaoId) => porQuestao.get(questaoId) || false),
       };
     }),
+    conteudos: conteudos.map((item) => ({
+      id: item.id,
+      turmaId: item.turma_id,
+      professorId: item.professor_id,
+      titulo: item.titulo,
+      descricao: item.descricao || '',
+      link: item.link || '',
+      createdAt: item.created_at,
+    })),
   };
 
   return ok(res, dados);

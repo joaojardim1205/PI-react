@@ -11,6 +11,7 @@ import Campo from '../../componentes/Campo';
 import Botao from '../../componentes/Botao';
 import PopupConfirmacao from '../../componentes/PopupConfirmacao';
 import { SeletorIcone, SeletorCor, SeletorOpcao } from '../../componentes/Seletores';
+import MencaoBadge from '../../componentes/MencaoBadge';
 
 const MODOS = [
   { valor: 'quantitativo', rotulo: 'Quantitativo', icone: 'calculator-outline' },
@@ -20,6 +21,7 @@ const MODOS = [
 const ROTULO_MODO = { quantitativo: 'Nota numérica', qualitativo: 'Menção', misto: 'Nota + Menção' };
 
 const FORM_VAZIO = { nome: '', descricao: '', icone: 'document-text-outline', cor: PaletaPersonalizada[0], modo: 'quantitativo' };
+const FORM_MENCAO_VAZIO = { codigo: '', nome: '', cor: PaletaPersonalizada[4], notaMin: '0', notaMax: '10' };
 
 /**
  * Tela de gerenciamento dos TIPOS DE AVALIAÇÃO.
@@ -27,13 +29,22 @@ const FORM_VAZIO = { nome: '', descricao: '', icone: 'document-text-outline', co
  * cor, descrição e o modo de avaliação. Totalmente personalizável.
  */
 export default function TelaTiposAvaliacao() {
-  const { tiposAvaliacao, adicionarTipoAvaliacao, atualizarTipoAvaliacao, removerTipoAvaliacao } = useDados();
+  const {
+    tiposAvaliacao, adicionarTipoAvaliacao, atualizarTipoAvaliacao, removerTipoAvaliacao,
+    mencoes, adicionarMencao, atualizarMencao, removerMencao,
+  } = useDados();
 
   const [modalAberto, setModalAberto] = useState(false);
   const [editandoId, setEditandoId] = useState(null);
   const [form, setForm] = useState(FORM_VAZIO);
   const [paraExcluir, setParaExcluir] = useState(null);
   const [erro, setErro] = useState('');
+
+  const [modalMencaoAberto, setModalMencaoAberto] = useState(false);
+  const [editandoMencaoCodigo, setEditandoMencaoCodigo] = useState(null);
+  const [formMencao, setFormMencao] = useState(FORM_MENCAO_VAZIO);
+  const [mencaoParaExcluir, setMencaoParaExcluir] = useState(null);
+  const [erroMencao, setErroMencao] = useState('');
 
   const definir = (chave) => (valor) => setForm(p => ({ ...p, [chave]: valor }));
 
@@ -73,6 +84,65 @@ export default function TelaTiposAvaliacao() {
     } catch (falha) {
       setErro(falha.message || 'Não foi possível excluir o tipo de avaliação.');
       setParaExcluir(null);
+    }
+  };
+
+  const definirMencao = (chave) => (valor) => setFormMencao((p) => ({ ...p, [chave]: valor }));
+
+  const abrirNovaMencao = () => {
+    setEditandoMencaoCodigo(null);
+    setFormMencao(FORM_MENCAO_VAZIO);
+    setErroMencao('');
+    setModalMencaoAberto(true);
+  };
+
+  const abrirEdicaoMencao = (mencao) => {
+    setEditandoMencaoCodigo(mencao.codigo);
+    setFormMencao({
+      codigo: mencao.codigo,
+      nome: mencao.nome,
+      cor: mencao.cor,
+      notaMin: String(mencao.notaMin),
+      notaMax: String(mencao.notaMax),
+    });
+    setErroMencao('');
+    setModalMencaoAberto(true);
+  };
+
+  const salvarMencao = async () => {
+    const codigo = formMencao.codigo.trim().toUpperCase();
+    if (!codigo || !formMencao.nome.trim()) { setErroMencao('Preencha o código e o nome.'); return; }
+    if (!editandoMencaoCodigo && mencoes.some((m) => m.codigo === codigo)) {
+      setErroMencao('Já existe uma menção com esse código.');
+      return;
+    }
+    const notaMin = parseFloat(String(formMencao.notaMin).replace(',', '.'));
+    const notaMax = parseFloat(String(formMencao.notaMax).replace(',', '.'));
+    if (Number.isNaN(notaMin) || Number.isNaN(notaMax) || notaMin > notaMax) {
+      setErroMencao('Informe uma faixa de nota válida (mínima ≤ máxima).');
+      return;
+    }
+    try {
+      setErroMencao('');
+      const dados = { codigo, nome: formMencao.nome.trim(), cor: formMencao.cor, notaMin, notaMax };
+      if (editandoMencaoCodigo) {
+        await atualizarMencao(editandoMencaoCodigo, dados);
+      } else {
+        await adicionarMencao(dados);
+      }
+      setModalMencaoAberto(false);
+    } catch (falha) {
+      setErroMencao(falha.message || 'Não foi possível salvar a menção.');
+    }
+  };
+
+  const confirmarExcluirMencao = async () => {
+    try {
+      await removerMencao(mencaoParaExcluir);
+      setMencaoParaExcluir(null);
+    } catch (falha) {
+      setErroMencao(falha.message || 'Não foi possível excluir a menção.');
+      setMencaoParaExcluir(null);
     }
   };
 
@@ -119,6 +189,39 @@ export default function TelaTiposAvaliacao() {
         </PressavelAnimado>
       </View>
 
+      {/* ESCALA DE MENÇÕES */}
+      <Text style={e.secaoTitulo}>Escala de menções</Text>
+      <Text style={e.secaoDescricao}>
+        Usada nas avaliações qualitativas (ex.: ND, ED, D, PD). Cada menção cobre uma faixa de nota.
+      </Text>
+      <View style={{ gap: 12 }}>
+        {mencoes.map((m, i) => (
+          <EntradaAnimada key={m.codigo} indice={i}>
+            <PressavelAnimado style={e.cartao} onPress={() => abrirEdicaoMencao(m)} escala={0.98}>
+              <MencaoBadge codigo={m.codigo} cor={m.cor} tamanho="grande" />
+              <View style={{ flex: 1 }}>
+                <Text style={e.nome}>{m.nome}</Text>
+                <Text style={e.descricao}>Nota de {m.notaMin} a {m.notaMax}</Text>
+              </View>
+              <View style={e.acoes}>
+                <Ionicons name="create-outline" size={20} color={Cores.textoClaro} />
+                <TouchableOpacity
+                  onPress={() => setMencaoParaExcluir(m.codigo)}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Ionicons name="trash-outline" size={20} color={Cores.coral} />
+                </TouchableOpacity>
+              </View>
+            </PressavelAnimado>
+          </EntradaAnimada>
+        ))}
+
+        <PressavelAnimado style={e.adicionar} onPress={abrirNovaMencao}>
+          <Ionicons name="add-circle-outline" size={22} color={Cores.primaria} />
+          <Text style={e.adicionarTexto}>Criar nova menção</Text>
+        </PressavelAnimado>
+      </View>
+
       {/* MODAL CRIAR / EDITAR */}
       <ModalFormulario
         visivel={modalAberto}
@@ -157,6 +260,44 @@ export default function TelaTiposAvaliacao() {
         aoConfirmar={confirmarExcluir}
         aoCancelar={() => setParaExcluir(null)}
       />
+
+      {/* MODAL CRIAR / EDITAR MENÇÃO */}
+      <ModalFormulario
+        visivel={modalMencaoAberto}
+        aoFechar={() => setModalMencaoAberto(false)}
+        titulo={editandoMencaoCodigo ? 'Editar menção' : 'Nova menção'}
+      >
+        <View style={e.previaMencao}>
+          <MencaoBadge codigo={formMencao.codigo || '??'} cor={formMencao.cor} tamanho="grande" />
+          <Text style={e.previaNome}>{formMencao.nome || 'Nome da menção'}</Text>
+        </View>
+
+        <Campo rotulo="Código (sigla)" valor={formMencao.codigo} aoMudar={definirMencao('codigo')} placeholder="Ex: PD" />
+        <Campo rotulo="Nome completo" valor={formMencao.nome} aoMudar={definirMencao('nome')} placeholder="Ex: Plenamente Desenvolvido" />
+        <View style={e.linhaFaixa}>
+          <View style={{ flex: 1 }}>
+            <Campo rotulo="Nota mínima" valor={formMencao.notaMin} aoMudar={definirMencao('notaMin')} tipoTeclado="decimal-pad" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Campo rotulo="Nota máxima" valor={formMencao.notaMax} aoMudar={definirMencao('notaMax')} tipoTeclado="decimal-pad" />
+          </View>
+        </View>
+        <SeletorCor valor={formMencao.cor} aoSelecionar={definirMencao('cor')} />
+
+        {erroMencao ? <Text style={e.erro}>{erroMencao}</Text> : null}
+
+        <View style={e.acoesModal}>
+          <Botao titulo="Cancelar" variante="contorno" aoPressionar={() => setModalMencaoAberto(false)} style={{ flex: 1 }} />
+          <Botao titulo={editandoMencaoCodigo ? 'Salvar' : 'Criar'} aoPressionar={salvarMencao} cor={formMencao.cor} style={{ flex: 1 }} />
+        </View>
+      </ModalFormulario>
+
+      <PopupConfirmacao
+        visivel={!!mencaoParaExcluir}
+        mensagem="Quer mesmo excluir esta menção?"
+        aoConfirmar={confirmarExcluirMencao}
+        aoCancelar={() => setMencaoParaExcluir(null)}
+      />
     </LayoutApp>
   );
 }
@@ -188,4 +329,11 @@ const e = StyleSheet.create({
   previaModo: { fontSize: 12, color: Cores.textoClaro, marginTop: 2 },
   erro: { color: Cores.coral, fontSize: 12, marginBottom: 4 },
   acoesModal: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  secaoTitulo: { fontSize: 17, fontWeight: '800', color: Cores.primaria, marginTop: 28, marginBottom: 4 },
+  secaoDescricao: { fontSize: 12, color: Cores.textoClaro, marginBottom: 14, lineHeight: 17 },
+  linhaFaixa: { flexDirection: 'row', gap: 10 },
+  previaMencao: {
+    alignItems: 'center', gap: 10, marginBottom: 14,
+    backgroundColor: Cores.fundoCartao, borderRadius: 12, padding: 16,
+  },
 });

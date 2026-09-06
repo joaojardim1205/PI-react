@@ -1,16 +1,22 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import React, { useState } from 'react';
+import {
+  View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl, useWindowDimensions,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Cores, sombra } from '../estilos/tema';
+import { Cores, sombra, corPorPapel, Pontos } from '../estilos/tema';
 import { useAutenticacao } from '../contextos/ContextoAutenticacao';
+import { useDados } from '../contextos/ContextoDados';
 import BarraLateral from './BarraLateral';
 import PressavelAnimado from './PressavelAnimado';
 
 /**
  * Layout padrão das telas autenticadas.
- * Composição: BarraLateral (esquerda) + conteúdo com cabeçalho opcional.
+ * Composição: BarraLateral (lateral em telas largas, inferior no celular)
+ * + conteúdo com cabeçalho opcional. Também cuida do carregamento inicial
+ * dos dados (spinner de tela cheia só na primeira vez), de um aviso de erro
+ * não-bloqueante, e de pull-to-refresh opcional via `aoAtualizar`.
  */
 export default function LayoutApp({
   children,
@@ -20,23 +26,40 @@ export default function LayoutApp({
   acaoDireita,   // { icone, aoPressionar }  — botão extra no cabeçalho
   semScroll = false,
   onVoltarPersonalizado, // sobrescreve o comportamento padrão de voltar
+  aoAtualizar, // função assíncrona chamada no pull-to-refresh (ex: recarregarDados)
 }) {
   const router = useRouter();
   const { usuario } = useAutenticacao();
-  const ehAdmin = usuario?.papel === 'admin';
-  const corTema = ehAdmin ? Cores.sidebarAdmin : Cores.primaria;
+  const { carregandoInicial, erroDados, recarregarDados } = useDados();
+  const { width } = useWindowDimensions();
+  const [atualizando, setAtualizando] = useState(false);
+  const corTema = corPorPapel(usuario?.papel);
   const aoVoltar = onVoltarPersonalizado || (() => router.back());
+  const compacto = width < Pontos.movel;
+
+  const executarAtualizar = async () => {
+    if (!aoAtualizar) return;
+    setAtualizando(true);
+    try { await aoAtualizar(); } finally { setAtualizando(false); }
+  };
 
   const Conteudo = semScroll ? View : ScrollView;
   const propsConteudo = semScroll
     ? { style: { flex: 1 } }
-    : { contentContainerStyle: e.scroll, showsVerticalScrollIndicator: false, style: { flex: 1 } };
+    : {
+        contentContainerStyle: e.scroll,
+        showsVerticalScrollIndicator: false,
+        style: { flex: 1 },
+        refreshControl: aoAtualizar ? (
+          <RefreshControl refreshing={atualizando} onRefresh={executarAtualizar} tintColor={corTema} colors={[corTema]} />
+        ) : undefined,
+      };
 
   return (
     <SafeAreaView style={[e.raiz, { backgroundColor: corTema }]} edges={['top', 'bottom']}>
-      <View style={e.linhaPrincipal}>
-        <BarraLateral />
-        <View style={e.areaConteudo}>
+      <View style={[e.linhaPrincipal, compacto && e.colunaPrincipal]}>
+        {!compacto && <BarraLateral />}
+        <View style={[e.areaConteudo, compacto && e.areaConteudoCompacta]}>
           {(titulo || podeVoltar) && (
             <View style={e.cabecalho}>
               {podeVoltar && (
@@ -61,8 +84,25 @@ export default function LayoutApp({
               )}
             </View>
           )}
-          <Conteudo {...propsConteudo}>{children}</Conteudo>
+
+          {carregandoInicial ? (
+            <View style={e.carregandoInicial}>
+              <ActivityIndicator size="large" color={corTema} />
+            </View>
+          ) : (
+            <>
+              {erroDados ? (
+                <View style={e.avisoErro}>
+                  <Ionicons name="cloud-offline-outline" size={16} color={Cores.perigo} />
+                  <Text style={e.avisoErroTexto} numberOfLines={2}>{erroDados}</Text>
+                  <Text style={e.avisoErroLink} onPress={recarregarDados}>Tentar novamente</Text>
+                </View>
+              ) : null}
+              <Conteudo {...propsConteudo}>{children}</Conteudo>
+            </>
+          )}
         </View>
+        {compacto && <BarraLateral />}
       </View>
     </SafeAreaView>
   );
@@ -71,6 +111,7 @@ export default function LayoutApp({
 const e = StyleSheet.create({
   raiz: { flex: 1 },
   linhaPrincipal: { flex: 1, flexDirection: 'row' },
+  colunaPrincipal: { flexDirection: 'column' },
   areaConteudo: {
     flex: 1,
     backgroundColor: Cores.fundoApp,
@@ -78,6 +119,17 @@ const e = StyleSheet.create({
     borderBottomLeftRadius: 22,
     overflow: 'hidden',
   },
+  areaConteudoCompacta: {
+    borderTopLeftRadius: 0,
+    borderBottomLeftRadius: 0,
+  },
+  carregandoInicial: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  avisoErro: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: Cores.perigo + '18', paddingVertical: 10, paddingHorizontal: 18,
+  },
+  avisoErroTexto: { flex: 1, fontSize: 12, color: Cores.perigo, fontWeight: '600' },
+  avisoErroLink: { fontSize: 12, color: Cores.perigo, fontWeight: '800', textDecorationLine: 'underline' },
   cabecalho: {
     flexDirection: 'row',
     alignItems: 'center',

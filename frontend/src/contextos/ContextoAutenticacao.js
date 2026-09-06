@@ -8,7 +8,9 @@ const ContextoAutenticacao = createContext(null);
 const CHAVE_ARMAZENAMENTO = 'easyclass:usuario';
 
 function papelDoBackend(role) {
-  return role === 'PROFESSOR' ? 'professor' : 'admin';
+  if (role === 'PROFESSOR') return 'professor';
+  if (role === 'COORDENADOR') return 'coordenacao';
+  return 'admin';
 }
 
 function normalizarUsuario(usuario) {

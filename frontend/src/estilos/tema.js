@@ -23,8 +23,9 @@ export const Cores = {
   borda:        '#1A1A1A',
   bordaSuave:   '#E2E2E2',
 
-  sidebarProfessor: '#2B4A49',  // verde-petróleo (visão professor)
-  sidebarAdmin:     '#8B2020',  // vinho/vermelho (visão coordenador)
+  sidebarProfessor:   '#2B4A49', // verde-petróleo (visão professor)
+  sidebarCoordenacao: '#8B2020', // vinho/vermelho (visão coordenação)
+  sidebarAdmin:       '#8A6D1D', // dourado/âmbar escuro (visão administração)
 
   sucesso:      '#6BC96B',
   perigo:       '#E5675A',
@@ -44,6 +45,13 @@ export const PaletaPersonalizada = [
   '#4D9ED5', '#6BC96B', '#F2D024', '#E5675A',
   '#9B8CE8', '#F0954A', '#2B4A49', '#7B6BD6',
 ];
+
+// Cor de destaque (sidebar, cabeçalhos) conforme o papel do usuário logado
+export function corPorPapel(papel) {
+  if (papel === 'admin') return Cores.sidebarAdmin;
+  if (papel === 'coordenacao') return Cores.sidebarCoordenacao;
+  return Cores.sidebarProfessor;
+}
 
 export const Pontos = {
   movel: 640,

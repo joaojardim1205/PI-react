@@ -1,12 +1,12 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Cores, sombra } from '../../estilos/tema';
+import { Cores } from '../../estilos/tema';
 import { useAutenticacao } from '../../contextos/ContextoAutenticacao';
 import { useDados } from '../../contextos/ContextoDados';
 import LayoutApp from '../../componentes/LayoutApp';
 import LinhaLista from '../../componentes/LinhaLista';
 import EntradaAnimada from '../../componentes/EntradaAnimada';
+import EstadoVazio from '../../componentes/EstadoVazio';
 import Campo from '../../componentes/Campo';
 import { iniciaisDe } from '../../componentes/Avatar';
 
@@ -17,7 +17,7 @@ const CORES_DISC = [Cores.azul, Cores.verde, Cores.laranja, Cores.roxo, Cores.co
  */
 export default function TelaOutrosProfessores() {
   const { usuario } = useAutenticacao();
-  const { professores, instituicoes } = useDados();
+  const { professores, instituicoes, turmas, recarregarDados } = useDados();
   const [busca, setBusca] = useState('');
 
   const lista = useMemo(() => {
@@ -32,15 +32,17 @@ export default function TelaOutrosProfessores() {
   const nomesInstituicoes = (ids = []) =>
     ids.map(id => instituicoes.find(i => i.id === id)?.nome).filter(Boolean).join(', ') || 'Sem instituição';
 
+  const nomesTurmas = (professorId) => {
+    const nomes = turmas.filter(t => t.professorId === professorId).map(t => t.nome);
+    return nomes.length ? `Turmas: ${nomes.join(', ')}` : 'Sem turmas atribuídas';
+  };
+
   return (
-    <LayoutApp titulo="Professores" subtitulo={`${lista.length} colega(s) cadastrado(s) no sistema.`}>
+    <LayoutApp titulo="Professores" subtitulo={`${lista.length} colega(s) cadastrado(s) no sistema.`} aoAtualizar={recarregarDados}>
       <Campo rotulo="" valor={busca} aoMudar={setBusca} placeholder="🔍  Buscar por nome ou disciplina" />
 
       {lista.length === 0 ? (
-        <View style={e.vazio}>
-          <Ionicons name="person-circle-outline" size={44} color={Cores.textoClaro} />
-          <Text style={e.vazioTexto}>Nenhum outro professor encontrado.</Text>
-        </View>
+        <EstadoVazio icone="person-circle-outline" titulo="Nenhum outro professor encontrado" />
       ) : (
         <View style={{ gap: 10 }}>
           {lista.map((p, i) => (
@@ -49,7 +51,7 @@ export default function TelaOutrosProfessores() {
                 iniciais={iniciaisDe(p.nome)}
                 corAvatar={CORES_DISC[i % CORES_DISC.length]}
                 titulo={p.nome}
-                subtitulo={`${p.disciplina || 'Docente'} · ${nomesInstituicoes(p.instituicoes)}`}
+                subtitulo={`${p.disciplina || 'Docente'} · ${nomesInstituicoes(p.instituicoes)}\n${nomesTurmas(p.id)}`}
                 mostrarSeta={false}
                 direita={
                   p.disciplina ? (
@@ -70,6 +72,4 @@ export default function TelaOutrosProfessores() {
 const e = StyleSheet.create({
   tag: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, marginRight: 4 },
   tagTexto: { fontSize: 11, fontWeight: '800' },
-  vazio: { alignItems: 'center', justifyContent: 'center', paddingVertical: 50 },
-  vazioTexto: { color: Cores.textoClaro, marginTop: 10, fontSize: 14 },
 });

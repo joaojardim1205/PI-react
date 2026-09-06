@@ -1,34 +1,49 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useState, useMemo } from 'react';
+import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Cores } from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
 import LayoutApp from '../../componentes/LayoutApp';
 import LinhaLista from '../../componentes/LinhaLista';
 import EntradaAnimada from '../../componentes/EntradaAnimada';
+import EstadoVazio from '../../componentes/EstadoVazio';
+import Campo from '../../componentes/Campo';
 
 /**
  * Lista global de todas as avaliações (atalho da barra lateral).
  */
 export default function TelaListaAvaliacoes() {
   const router = useRouter();
-  const { avaliacoes, buscarTurmaPorId, buscarInstituicaoPorId, buscarTipoPorId } = useDados();
+  const { avaliacoes, buscarTurmaPorId, buscarInstituicaoPorId, buscarTipoPorId, recarregarDados } = useDados();
+  const [busca, setBusca] = useState('');
+
+  const lista = useMemo(() => {
+    if (!busca.trim()) return avaliacoes;
+    const q = busca.trim().toLowerCase();
+    return avaliacoes.filter((a) => {
+      const turma = buscarTurmaPorId(a.turmaId);
+      return a.titulo.toLowerCase().includes(q) || (turma?.nome || '').toLowerCase().includes(q);
+    });
+  }, [avaliacoes, busca, buscarTurmaPorId]);
 
   return (
     <LayoutApp
       titulo="Avaliações"
       subtitulo="Todas as avaliações criadas. Toque para ver as notas dos alunos."
       acaoDireita={{ icone: 'options-outline', aoPressionar: () => router.navigate('/professor/tipos-avaliacao') }}
+      aoAtualizar={recarregarDados}
     >
-      {avaliacoes.length === 0 ? (
-        <View style={e.vazio}>
-          <Ionicons name="document-outline" size={48} color={Cores.textoClaro} />
-          <Text style={e.vazioTexto}>Nenhuma avaliação cadastrada.</Text>
-        </View>
+      <Campo valor={busca} aoMudar={setBusca} placeholder="🔍  Buscar por título ou turma" />
+
+      {lista.length === 0 ? (
+        <EstadoVazio
+          icone="document-outline"
+          titulo="Nenhuma avaliação encontrada"
+          mensagem={busca ? 'Tente outro termo de busca.' : 'Crie uma avaliação dentro de uma turma.'}
+        />
       ) : (
         <View style={{ gap: 10 }}>
-          {avaliacoes.map((a, i) => {
+          {lista.map((a, i) => {
             const turma = buscarTurmaPorId(a.turmaId);
             const inst = turma && buscarInstituicaoPorId(turma.instituicaoId);
             const tipo = buscarTipoPorId(a.tipo);
@@ -49,8 +64,3 @@ export default function TelaListaAvaliacoes() {
     </LayoutApp>
   );
 }
-
-const e = StyleSheet.create({
-  vazio: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  vazioTexto: { color: Cores.textoClaro, marginTop: 10, fontSize: 14 },
-});

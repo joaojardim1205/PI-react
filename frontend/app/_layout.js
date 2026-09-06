@@ -9,16 +9,18 @@ import { Stack, Redirect, usePathname } from 'expo-router';
 import { Cores } from '../src/estilos/tema';
 import { ProvedorAutenticacao, useAutenticacao } from '../src/contextos/ContextoAutenticacao';
 import { ProvedorDados } from '../src/contextos/ContextoDados';
+import { ProvedorToast } from '../src/contextos/ContextoToast';
 
 /**
  * Layout raiz do Expo Router.
  *
  * Estrutura:
- *   GestureHandlerRootView → SafeAreaProvider → ProvedorAutenticacao → ProvedorDados → Guarda
+ *   GestureHandlerRootView → SafeAreaProvider → ProvedorAutenticacao → ProvedorDados → ProvedorToast → Guarda
  *
  * A Guarda decide automaticamente quais rotas exibir conforme o estado
- * de autenticação (público / professor / coordenador), reproduzindo o
- * comportamento do antigo `Navegacao.js` baseado em React Navigation.
+ * de autenticação (público / professor / coordenação / administração),
+ * reproduzindo o comportamento do antigo `Navegacao.js` baseado em
+ * React Navigation.
  */
 export default function LayoutRaiz() {
   return (
@@ -26,8 +28,10 @@ export default function LayoutRaiz() {
       <SafeAreaProvider>
         <ProvedorAutenticacao>
           <ProvedorDados>
-            <StatusBar style="dark" />
-            <Guarda />
+            <ProvedorToast>
+              <StatusBar style="dark" />
+              <Guarda />
+            </ProvedorToast>
           </ProvedorDados>
         </ProvedorAutenticacao>
       </SafeAreaProvider>
@@ -36,8 +40,8 @@ export default function LayoutRaiz() {
 }
 
 const ROTAS_ADMIN = '/admin';
+const ROTAS_COORDENACAO = '/coordenacao';
 const ROTAS_PROFESSOR = '/professor';
-const ROTAS_COMPARTILHADAS = ['/perfil'];
 
 function Guarda() {
   const { usuario, carregando } = useAutenticacao();
@@ -57,18 +61,25 @@ function Guarda() {
     return <Pilha />;
   }
 
-  // Autenticado como coordenador → bloqueia área do professor e login.
+  const emLogin = pathname === '/login' || pathname === '/';
+  const emAreaAdmin = pathname.startsWith(ROTAS_ADMIN);
+  const emAreaCoordenacao = pathname.startsWith(ROTAS_COORDENACAO);
+  const emAreaProfessor = pathname.startsWith(ROTAS_PROFESSOR);
+
+  // Administração → acessa a própria área e também a de Coordenação.
   if (usuario.papel === 'admin') {
-    const emAreaProfessor = pathname.startsWith(ROTAS_PROFESSOR);
-    const emLogin = pathname === '/login' || pathname === '/';
     if (emAreaProfessor || emLogin) return <Redirect href="/admin/painel" />;
     return <Pilha />;
   }
 
-  // Autenticado como professor → bloqueia área do coordenador e login.
-  const emAreaAdmin = pathname.startsWith(ROTAS_ADMIN);
-  const emLogin = pathname === '/login' || pathname === '/';
-  if (emAreaAdmin || emLogin) return <Redirect href="/professor/inicio" />;
+  // Coordenação → só acessa a própria área.
+  if (usuario.papel === 'coordenacao') {
+    if (emAreaAdmin || emAreaProfessor || emLogin) return <Redirect href="/coordenacao/painel" />;
+    return <Pilha />;
+  }
+
+  // Professor → só acessa a própria área.
+  if (emAreaAdmin || emAreaCoordenacao || emLogin) return <Redirect href="/professor/inicio" />;
   return <Pilha />;
 }
 

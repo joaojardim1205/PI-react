@@ -19,7 +19,8 @@ api.get('/', (req, res) => {
         '/api/auth', '/api/usuarios', '/api/instituicoes', '/api/disciplinas',
         '/api/turmas', '/api/grupos', '/api/tipos-avaliacao', '/api/mencoes',
         '/api/alunos', '/api/avaliacoes', '/api/questoes', '/api/desempenhos',
-        '/api/feedbacks', '/api/progresso', '/api/relatorios', '/api/dados-iniciais',
+        '/api/feedbacks', '/api/progresso', '/api/relatorios', '/api/conteudos',
+        '/api/dados-iniciais',
       ],
     },
   });
@@ -41,5 +42,6 @@ api.use('/dados-iniciais', dadosIniciaisRotas);
 api.use('/feedbacks', entidades.feedbacks);
 api.use('/progresso', entidades.progresso);
 api.use('/relatorios', entidades.relatorios);
+api.use('/conteudos', entidades.conteudos);
 
 module.exports = api;

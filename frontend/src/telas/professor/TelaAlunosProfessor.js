@@ -1,13 +1,13 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Cores, sombra } from '../../estilos/tema';
+import { Cores } from '../../estilos/tema';
 import { useAutenticacao } from '../../contextos/ContextoAutenticacao';
 import { useDados } from '../../contextos/ContextoDados';
 import LayoutApp from '../../componentes/LayoutApp';
 import LinhaLista from '../../componentes/LinhaLista';
 import EntradaAnimada from '../../componentes/EntradaAnimada';
+import EstadoVazio from '../../componentes/EstadoVazio';
 import Campo from '../../componentes/Campo';
 import { iniciaisDe } from '../../componentes/Avatar';
 
@@ -19,7 +19,7 @@ import { iniciaisDe } from '../../componentes/Avatar';
 export default function TelaAlunosProfessor() {
   const router = useRouter();
   const { usuario } = useAutenticacao();
-  const { instituicoes, turmas, alunos, buscarInstituicaoPorId } = useDados();
+  const { instituicoes, turmas, alunos, buscarInstituicaoPorId, recarregarDados } = useDados();
   const [busca, setBusca] = useState('');
 
   const idsInstituicoes = usuario?.instituicoes || [];
@@ -42,14 +42,15 @@ export default function TelaAlunosProfessor() {
   const total = grupos.reduce((s, g) => s + g.alunos.length, 0);
 
   return (
-    <LayoutApp titulo="Meus Alunos" subtitulo={`${total} aluno(s) nas suas turmas.`}>
+    <LayoutApp titulo="Meus Alunos" subtitulo={`${total} aluno(s) nas suas turmas.`} aoAtualizar={recarregarDados}>
       <Campo rotulo="" valor={busca} aoMudar={setBusca} placeholder="🔍  Buscar por nome ou matrícula" />
 
       {grupos.length === 0 ? (
-        <View style={e.vazio}>
-          <Ionicons name="people-outline" size={44} color={Cores.textoClaro} />
-          <Text style={e.vazioTexto}>Nenhum aluno encontrado.</Text>
-        </View>
+        <EstadoVazio
+          icone="people-outline"
+          titulo="Nenhum aluno encontrado"
+          mensagem={busca ? 'Tente outro termo de busca.' : 'Os alunos das suas turmas aparecem aqui.'}
+        />
       ) : (
         grupos.map((g, gi) => (
           <View key={g.turma.id} style={{ marginBottom: 22 }}>
@@ -83,6 +84,4 @@ const e = StyleSheet.create({
   pontoTurma: { width: 12, height: 12, borderRadius: 6 },
   grupoTitulo: { fontSize: 16, fontWeight: '800', color: Cores.primaria },
   grupoSub: { fontSize: 12, color: Cores.textoClaro, marginLeft: 'auto' },
-  vazio: { alignItems: 'center', justifyContent: 'center', paddingVertical: 50 },
-  vazioTexto: { color: Cores.textoClaro, marginTop: 10, fontSize: 14 },
 });

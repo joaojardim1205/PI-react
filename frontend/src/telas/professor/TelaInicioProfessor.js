@@ -17,7 +17,7 @@ import EntradaAnimada from '../../componentes/EntradaAnimada';
 export default function TelaInicioProfessor() {
   const router = useRouter();
   const { usuario } = useAutenticacao();
-  const { instituicoes, buscarTurmasPorInstituicao } = useDados();
+  const { instituicoes, buscarTurmasPorInstituicao, recarregarDados } = useDados();
 
   const minhasInstituicoes = (usuario?.instituicoes || [])
     .map(id => instituicoes.find(i => i.id === id))
@@ -34,6 +34,7 @@ export default function TelaInicioProfessor() {
     <LayoutApp
       titulo={`Olá, ${usuario?.nome?.split(' ')[0]} 👋`}
       subtitulo="Selecione uma instituição para ver as turmas."
+      aoAtualizar={recarregarDados}
     >
       {/* ATALHOS RÁPIDOS */}
       <Text style={e.secao}>Acesso rápido</Text>

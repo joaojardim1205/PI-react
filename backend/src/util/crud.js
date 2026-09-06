@@ -28,13 +28,9 @@ function criarCrud(tabela, campos, opcoes = {}) {
   }
 
   const listar = assincrono(async (req, res) => {
-    const filtrosPermitidos = new Set(campos.concat([
-      'instituicao_id', 'turma_id', 'professor_id', 'avaliacao_id',
-      'aluno_id', 'disciplina_id', 'tipo_id',
-    ]));
     const filtros = [];
     const valores = [];
-    for (const campo of filtrosPermitidos) {
+    for (const campo of campos) {
       if (req.query[campo] !== undefined) {
         filtros.push(`${campo} = ?`);
         valores.push(req.query[campo]);

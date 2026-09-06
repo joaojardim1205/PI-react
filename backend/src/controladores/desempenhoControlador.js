@@ -1,11 +1,6 @@
 const { pool } = require('../config/bancoDados');
 const { assincrono, ok, erro } = require('../util/resposta');
-
-function numeroOuNulo(valor) {
-  if (valor === null || valor === undefined || valor === '') return null;
-  const numero = Number(valor);
-  return Number.isFinite(numero) ? numero : null;
-}
+const { numeroOuNulo } = require('../util/numeros');
 
 function normalizarCabecalho(item, respostas = []) {
   return {
@@ -22,39 +17,92 @@ function normalizarCabecalho(item, respostas = []) {
   };
 }
 
+// Normaliza um lote de linhas de uma so vez (2 consultas no total, nao 2 por linha).
+async function normalizarLote(conexao, linhas) {
+  if (!linhas.length) return [];
+
+  const avaliacaoIds = [...new Set(linhas.map((linha) => linha.avaliacao_id))];
+  const desempenhoIds = linhas.map((linha) => linha.id);
+  const marcadoresAvaliacao = avaliacaoIds.map(() => '?').join(',');
+  const marcadoresDesempenho = desempenhoIds.map(() => '?').join(',');
+
+  const [questoes] = await conexao.query(
+    `SELECT id, avaliacao_id FROM questoes WHERE avaliacao_id IN (${marcadoresAvaliacao}) ORDER BY ordem, id`,
+    avaliacaoIds
+  );
+  const [detalhes] = await conexao.query(
+    `SELECT desempenho_avaliacao_id, questao_id, acertou
+       FROM desempenho_questao
+      WHERE desempenho_avaliacao_id IN (${marcadoresDesempenho})`,
+    desempenhoIds
+  );
+
+  const questaoIdsPorAvaliacao = new Map();
+  for (const questao of questoes) {
+    const lista = questaoIdsPorAvaliacao.get(questao.avaliacao_id) || [];
+    lista.push(questao.id);
+    questaoIdsPorAvaliacao.set(questao.avaliacao_id, lista);
+  }
+  const acertoPorDesempenhoQuestao = new Map();
+  for (const detalhe of detalhes) {
+    acertoPorDesempenhoQuestao.set(`${detalhe.desempenho_avaliacao_id}:${detalhe.questao_id}`, Boolean(detalhe.acertou));
+  }
+
+  return linhas.map((linha) => {
+    const idsQuestoes = questaoIdsPorAvaliacao.get(linha.avaliacao_id) || [];
+    const respostas = idsQuestoes.map((questaoId) => acertoPorDesempenhoQuestao.get(`${linha.id}:${questaoId}`) || false);
+    return normalizarCabecalho(linha, respostas);
+  });
+}
+
 async function buscarNormalizado(conexao, id) {
   const [linhas] = await conexao.query('SELECT * FROM desempenho_avaliacao WHERE id = ?', [id]);
   if (!linhas[0]) return null;
-  const [questoes] = await conexao.query(
-    `SELECT dq.acertou
-       FROM questoes q
-       LEFT JOIN desempenho_questao dq
-         ON dq.questao_id = q.id AND dq.desempenho_avaliacao_id = ?
-      WHERE q.avaliacao_id = ?
-      ORDER BY q.ordem, q.id`,
-    [id, linhas[0].avaliacao_id]
-  );
-  return normalizarCabecalho(linhas[0], questoes.map((item) => Boolean(item.acertou)));
+  const [resultado] = await normalizarLote(conexao, linhas);
+  return resultado;
+}
+
+// Escopa por instituicao (via avaliacoes -> turmas) para quem nao e ADMIN.
+function filtroInstituicao(req) {
+  if (req.usuario.role === 'ADMIN') return { sql: '', valores: [] };
+  return { sql: 't.instituicao_id = ?', valores: [req.usuario.instituicaoId] };
 }
 
 const listar = assincrono(async (req, res) => {
   const filtros = [];
   const valores = [];
-  if (req.query.avaliacao_id) { filtros.push('avaliacao_id = ?'); valores.push(req.query.avaliacao_id); }
-  if (req.query.aluno_id) { filtros.push('aluno_id = ?'); valores.push(req.query.aluno_id); }
+  if (req.query.avaliacao_id) { filtros.push('da.avaliacao_id = ?'); valores.push(req.query.avaliacao_id); }
+  if (req.query.aluno_id) { filtros.push('da.aluno_id = ?'); valores.push(req.query.aluno_id); }
+  const escopo = filtroInstituicao(req);
+  if (escopo.sql) filtros.push(escopo.sql);
+  valores.push(...escopo.valores);
   const onde = filtros.length ? `WHERE ${filtros.join(' AND ')}` : '';
   const [linhas] = await pool.query(
-    `SELECT * FROM desempenho_avaliacao ${onde} ORDER BY id`,
+    `SELECT da.*
+       FROM desempenho_avaliacao da
+       JOIN avaliacoes a ON a.id = da.avaliacao_id
+       JOIN turmas t ON t.id = a.turma_id
+      ${onde} ORDER BY da.id`,
     valores
   );
-  const resultados = [];
-  for (const linha of linhas) resultados.push(await buscarNormalizado(pool, linha.id));
-  return ok(res, resultados);
+  return ok(res, await normalizarLote(pool, linhas));
 });
 
 const obter = assincrono(async (req, res) => {
-  const resultado = await buscarNormalizado(pool, req.params.id);
-  if (!resultado) return erro(res, 'Desempenho nao encontrado.', 404);
+  const escopo = filtroInstituicao(req);
+  const filtros = ['da.id = ?'];
+  if (escopo.sql) filtros.push(escopo.sql);
+  const valores = [req.params.id, ...escopo.valores];
+  const [linhas] = await pool.query(
+    `SELECT da.*
+       FROM desempenho_avaliacao da
+       JOIN avaliacoes a ON a.id = da.avaliacao_id
+       JOIN turmas t ON t.id = a.turma_id
+      WHERE ${filtros.join(' AND ')}`,
+    valores
+  );
+  if (!linhas[0]) return erro(res, 'Desempenho nao encontrado.', 404);
+  const [resultado] = await normalizarLote(pool, linhas);
   return ok(res, resultado);
 });
 

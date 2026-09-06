@@ -20,7 +20,7 @@ module.exports = {
   instituicoes: montarCrud(
     'instituicoes',
     ['nome', 'cnpj', 'endereco', 'telefone', 'email', 'cor'],
-    { ordenarPor: 'nome', camposObrigatorios: ['nome'], papeisAlteracao: ['ADMIN', 'COORDENADOR'] }
+    { ordenarPor: 'nome', camposObrigatorios: ['nome'], papeisAlteracao: ['ADMIN'] }
   ),
 
   disciplinas: montarCrud(
@@ -86,5 +86,11 @@ module.exports = {
     'relatorios',
     ['instituicao_id', 'turma_id', 'aluno_id', 'professor_id', 'tipo', 'titulo', 'conteudo', 'periodo_referencia'],
     { ordenarPor: 'created_at', camposObrigatorios: ['tipo', 'titulo'] }
+  ),
+
+  conteudos: montarCrud(
+    'conteudos',
+    ['turma_id', 'professor_id', 'titulo', 'descricao', 'link'],
+    { ordenarPor: 'created_at', camposObrigatorios: ['turma_id', 'titulo'] }
   ),
 };
