@@ -8,7 +8,8 @@
     "start": "node src/servidor.js",
     "dev": "node --watch src/servidor.js",
     "db:setup": "node src/util/configurarBanco.js",
-    "db:seed-senhas": "node src/util/gerarSenhas.js"
+    "db:seed-senhas": "node src/util/gerarSenhas.js",
+    "test": "node testes/api.test.mjs"
   },
   "keywords": [
     "easy-class",

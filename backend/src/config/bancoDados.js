@@ -4,8 +4,8 @@ require('dotenv').config();
 const configuracao = {
   host: process.env.DB_HOST || '127.0.0.1',
   port: Number(process.env.DB_PORTA || 3306),
-  user: process.env.DB_USUARIO || 'root',
-  password: process.env.DB_SENHA || 'root',
+  user: process.env.DB_USUARIO ?? 'root',
+  password: process.env.DB_SENHA ?? 'root',
   database: process.env.DB_NOME || 'easy_class',
   waitForConnections: true,
   connectionLimit: 10,
@@ -26,9 +26,4 @@ async function testarConexao() {
   }
 }
 
-async function consultar(sql, parametros = []) {
-  const [linhas] = await pool.query(sql, parametros);
-  return linhas;
-}
-
-module.exports = { pool, testarConexao, consultar, configuracao };
+module.exports = { pool, testarConexao, configuracao };

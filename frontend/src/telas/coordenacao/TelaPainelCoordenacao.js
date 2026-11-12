@@ -1,83 +1,86 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useMemo } from 'react';
+import { Text, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Cores, sombra } from '../../estilos/tema';
+import { Cores, corPorPapel } from '../../estilos/tema';
 import { useAutenticacao } from '../../contextos/ContextoAutenticacao';
-import { useDados } from '../../contextos/ContextoDados';
-import LayoutApp from '../../componentes/LayoutApp';
-import CartaoEntidade from '../../componentes/CartaoEntidade';
-import EntradaAnimada from '../../componentes/EntradaAnimada';
+import { useDados, useTurmasDoUsuario } from '../../contextos/ContextoDados';
+import {
+  calcularBoletim, corDaNota, dadosDaTurma, formatarNota, resumoDoBoletim, FREQUENCIA_MINIMA, MEDIA_APROVACAO,
+} from '../../util/desempenho';
+import Tela from '../../componentes/Tela';
+import { Secao } from '../../componentes/Cartao';
+import Estatistica, { GradeEstatisticas } from '../../componentes/Estatistica';
+import LinhaLista from '../../componentes/LinhaLista';
+import EstadoVazio from '../../componentes/EstadoVazio';
+import { idsIguais } from '../../util/ids';
 
-/**
- * Painel da Coordenação.
- * Mostra estatísticas e atalhos para organizar professores e alunos da
- * própria instituição (instituições são exclusivas da Administração).
- */
+// Visão da escola: números gerais, alertas que pedem ação e desempenho de cada turma.
 export default function TelaPainelCoordenacao() {
   const router = useRouter();
   const { usuario } = useAutenticacao();
-  const { professores, alunos, turmas, recarregarDados } = useDados();
+  const {
+    professores, alunos, avaliacoes, resultados, frequencias, instituicoes,
+  } = useDados();
+  const turmas = useTurmasDoUsuario();
+  const cor = corPorPapel(usuario?.papel);
+  const escola = instituicoes.find((i) => idsIguais(i.id, usuario?.instituicaoId));
 
-  const estatisticas = [
-    { rotulo: 'Professores', valor: professores.length, icone: 'people-outline', cor: Cores.azul },
-    { rotulo: 'Alunos', valor: alunos.length, icone: 'school-outline', cor: Cores.verde },
-    { rotulo: 'Turmas', valor: turmas.length, icone: 'easel-outline', cor: Cores.coral },
-  ];
+  const porTurma = useMemo(() => turmas.map((turma) => {
+    const linhas = calcularBoletim(dadosDaTurma(turma.id, { alunos, avaliacoes, resultados, frequencias }));
+    return {
+      turma,
+      linhas,
+      ...resumoDoBoletim(linhas),
+      professor: professores.find((p) => idsIguais(p.id, turma.professorId)),
+    };
+  }), [turmas, alunos, avaliacoes, resultados, frequencias, professores]);
 
-  const acoes = [
-    { icone: 'person-add-outline', titulo: 'Cadastrar Professor', sub: 'Adicionar novo docente', cor: Cores.azul, rota: '/coordenacao/cadastro-professor' },
-    { icone: 'school-outline', titulo: 'Cadastrar Aluno', sub: 'Matricular estudante', cor: Cores.verde, rota: '/coordenacao/cadastro-aluno' },
-    { icone: 'easel-outline', titulo: 'Gerenciar Turmas', sub: 'Montar a grade de turmas', cor: Cores.coral, rota: '/coordenacao/cadastro-turma' },
-    { icone: 'book-outline', titulo: 'Gerenciar Disciplinas', sub: 'Organizar as disciplinas', cor: Cores.roxo, rota: '/coordenacao/cadastro-disciplina' },
-    { icone: 'ribbon-outline', titulo: 'Avaliação e Menções', sub: 'Tipos de avaliação e escala de menções', cor: Cores.amarelo, rota: '/coordenacao/avaliacao-config' },
-  ];
+  const todas = porTurma.flatMap((t) => t.linhas.map((l) => ({ ...l, turma: t.turma })));
+  const freqBaixa = todas.filter((l) => l.percentual !== null && l.percentual < FREQUENCIA_MINIMA);
+  const abaixoMedia = todas.filter((l) => l.media !== null && l.media < MEDIA_APROVACAO);
+  const semProfessor = porTurma.filter((t) => !t.professor);
+  const semTurma = alunos.filter((a) => !a.turmaId);
+
+  const alertas = [
+    semProfessor.length && { icone: 'person-remove-outline', cor: Cores.alerta, titulo: `${semProfessor.length} turma(s) sem professor`, subtitulo: semProfessor.map((t) => t.turma.nome).join(', '), rota: '/coordenacao/turmas' },
+    semTurma.length && { icone: 'school-outline', cor: Cores.alerta, titulo: `${semTurma.length} aluno(s) sem turma`, subtitulo: semTurma.slice(0, 3).map((a) => a.nome).join(', '), rota: '/coordenacao/alunos' },
+    freqBaixa.length && { icone: 'alert-circle-outline', cor: Cores.perigo, titulo: `${freqBaixa.length} aluno(s) com frequência abaixo de ${FREQUENCIA_MINIMA}%`, subtitulo: freqBaixa.slice(0, 3).map((l) => `${l.aluno.nome} (${l.percentual}%)`).join(', '), rota: `/coordenacao/boletim/${freqBaixa[0].turma.id}` },
+    abaixoMedia.length && { icone: 'trending-down-outline', cor: Cores.perigo, titulo: `${abaixoMedia.length} aluno(s) abaixo da média`, subtitulo: abaixoMedia.slice(0, 3).map((l) => `${l.aluno.nome} (${formatarNota(l.media)})`).join(', '), rota: `/coordenacao/boletim/${abaixoMedia[0].turma.id}` },
+  ].filter(Boolean);
 
   return (
-    <LayoutApp titulo="Painel" subtitulo={`Bem-vindo, ${usuario?.nome?.split(' ')[0]}! Organize professores e alunos da sua instituição.`} aoAtualizar={recarregarDados}>
-      <View style={e.gradeEstat}>
-        {estatisticas.map((s, i) => (
-          <EntradaAnimada key={s.rotulo} indice={i} style={e.colEstat}>
-            <View style={e.cartaoEstat}>
-              <View style={[e.iconeEstat, { backgroundColor: s.cor + '22' }]}>
-                <Ionicons name={s.icone} size={18} color={s.cor} />
-              </View>
-              <Text style={e.valorEstat}>{s.valor}</Text>
-              <Text style={e.rotuloEstat}>{s.rotulo}</Text>
-            </View>
-          </EntradaAnimada>
-        ))}
-      </View>
+    <Tela titulo="Painel" subtitulo={usuario?.papel === 'admin' ? 'Gestão escolar da rede' : escola?.nome}>
+      <GradeEstatisticas>
+        <Estatistica icone="people-outline" valor={professores.length} rotulo="Professores" cor={cor} />
+        <Estatistica icone="school-outline" valor={alunos.length} rotulo="Alunos" cor={Cores.azul} />
+        <Estatistica icone="easel-outline" valor={turmas.length} rotulo="Turmas" cor={Cores.laranja} />
+      </GradeEstatisticas>
 
-      <Text style={e.secaoTitulo}>Ações disponíveis</Text>
-      <View style={e.grade}>
-        {acoes.map((a, i) => (
-          <EntradaAnimada key={a.rota} indice={i} style={e.coluna}>
-            <CartaoEntidade
-              icone={a.icone}
-              titulo={a.titulo}
-              subtitulo={a.sub}
-              corBorda={a.cor}
-              aoPressionar={() => router.navigate(a.rota)}
-            />
-          </EntradaAnimada>
-        ))}
-      </View>
-    </LayoutApp>
+      <Secao titulo="Precisa de atenção" />
+      {alertas.length === 0 ? (
+        <EstadoVazio icone="checkmark-done-outline" titulo="Tudo em dia" mensagem="Nenhuma pendência de turma, matrícula, nota ou frequência." />
+      ) : alertas.map((a) => (
+        <LinhaLista key={a.titulo} {...a} aoPressionar={() => router.navigate(a.rota)} />
+      ))}
+
+      <Secao titulo="Turmas" acao="Gerenciar" aoPressionarAcao={() => router.navigate('/coordenacao/turmas')} />
+      {porTurma.length === 0 ? (
+        <EstadoVazio icone="easel-outline" titulo="Nenhuma turma" mensagem="Cadastre turmas na aba Turmas." />
+      ) : porTurma.map(({ turma, linhas, media, frequencia, professor }) => (
+        <LinhaLista
+          key={turma.id}
+          titulo={turma.nome}
+          subtitulo={`${professor?.nome || 'Sem professor'} · ${linhas.length} aluno(s)`}
+          detalhe={frequencia === null ? 'Sem chamada registrada' : `Frequência média ${frequencia}%`}
+          cor={corDaNota(media, Cores)}
+          direita={<Text style={[e.media, { color: corDaNota(media, Cores) }]}>{formatarNota(media)}</Text>}
+          aoPressionar={() => router.navigate(`/coordenacao/boletim/${turma.id}`)}
+        />
+      ))}
+    </Tela>
   );
 }
 
 const e = StyleSheet.create({
-  gradeEstat: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5, marginBottom: 22 },
-  colEstat: { width: '50%', padding: 5 },
-  cartaoEstat: {
-    backgroundColor: Cores.fundo, borderRadius: 14, padding: 16, gap: 6,
-    borderWidth: 1, borderColor: Cores.bordaSuave, ...sombra(2),
-  },
-  iconeEstat: { width: 38, height: 38, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
-  valorEstat: { fontSize: 28, fontWeight: '900', color: Cores.texto },
-  rotuloEstat: { fontSize: 12, color: Cores.textoClaro, fontWeight: '600' },
-  secaoTitulo: { fontSize: 17, fontWeight: '800', color: Cores.primaria, marginBottom: 12 },
-  grade: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
-  coluna: { width: '50%', padding: 6 },
+  media: { fontSize: 18, fontWeight: '800', marginRight: 4 },
 });

@@ -1,424 +1,304 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import {
+  View, Text, StyleSheet, Pressable,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const CHAVE_PREFERENCIAS = 'easyclass:preferencias';
-import { Cores, sombra, PaletaPersonalizada } from '../../estilos/tema';
+import {
+  Cores, Espaco, Raio, comAlfa,
+} from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
-import { ResultadoAvaliacao } from '../../modelos/Avaliacao';
-import LayoutApp from '../../componentes/LayoutApp';
-import Botao from '../../componentes/Botao';
-import MencaoBadge from '../../componentes/MencaoBadge';
-import PressavelAnimado from '../../componentes/PressavelAnimado';
-import ModalFormulario from '../../componentes/ModalFormulario';
+import { usePreferencias } from '../../contextos/ContextoPreferencias';
+import { useToast } from '../../contextos/ContextoToast';
+import {
+  notaDoResultado, mencaoPorNota, observacaoAutomatica, corDaNota, formatarNota,
+} from '../../util/desempenho';
+import Tela from '../../componentes/Tela';
+import Cartao, { Secao } from '../../componentes/Cartao';
 import Campo from '../../componentes/Campo';
-import { SeletorCor } from '../../componentes/Seletores';
+import Botao from '../../componentes/Botao';
+import EstadoVazio from '../../componentes/EstadoVazio';
 import PopupConfirmacao from '../../componentes/PopupConfirmacao';
+import { idsIguais } from '../../util/ids';
 
+const lerNota = (texto) => {
+  const n = Number(String(texto).replace(',', '.'));
+  return String(texto).trim() === '' || !Number.isFinite(n) ? null : n;
+};
+
+// O formulário só monta com os dados já carregados (o estado inicial vem deles);
+// a chave força um formulário novo a cada aluno (inclusive ao avançar para o próximo).
 export default function TelaResultadoAluno() {
-  const router = useRouter();
   const { avaliacaoId, alunoId } = useLocalSearchParams();
+  const { carregandoInicial } = useDados();
+  if (carregandoInicial) return <Tela titulo="Lançar nota" podeVoltar />;
+  return <FormularioResultado key={`${avaliacaoId}-${alunoId}`} avaliacaoId={avaliacaoId} alunoId={alunoId} />;
+}
+
+function FormularioResultado({ avaliacaoId, alunoId }) {
+  const router = useRouter();
+  const { mostrarToast } = useToast();
+  const { preferencias } = usePreferencias();
   const {
-    buscarAvaliacaoPorId, buscarResultadoPorAvaliacaoEAluno, buscarAlunoPorId,
-    buscarTipoPorId, mencoes, salvarResultado, adicionarMencao,
+    buscarAvaliacaoPorId, buscarResultadoPorAvaliacaoEAluno, buscarAlunoPorId, buscarAlunosPorTurma,
+    buscarResultadosPorAvaliacao, mencoes, salvarResultado,
   } = useDados();
 
   const avaliacao = buscarAvaliacaoPorId(avaliacaoId);
-  const bruto = buscarResultadoPorAvaliacaoEAluno(avaliacaoId, alunoId);
   const aluno = buscarAlunoPorId(alunoId);
-  const tipo = avaliacao ? buscarTipoPorId(avaliacao.tipo) : null;
-
-  const resultado = useMemo(() => (bruto ? new ResultadoAvaliacao(bruto) : new ResultadoAvaliacao({ avaliacaoId, alunoId })), [bruto, avaliacaoId, alunoId]);
-
+  const resultado = buscarResultadoPorAvaliacaoEAluno(avaliacaoId, alunoId);
+  const questoes = avaliacao?.questoes || [];
   const modo = avaliacao?.modo || 'quantitativo';
-  const mostrarNota = modo !== 'qualitativo';
-  const mostrarMencao = modo !== 'quantitativo';
+  const usaNota = modo !== 'qualitativo';
+  const usaMencao = modo !== 'quantitativo';
+  const mencoesOrdenadas = useMemo(() => [...mencoes].sort((a, b) => a.notaMin - b.notaMin), [mencoes]);
 
-  const totalQuestoes = avaliacao?.questoes?.length || 0;
-
-  // estados editáveis
-  const [nota, setNota] = useState(String(resultado.obterNota10()));
-  const [mencaoSel, setMencaoSel] = useState(resultado.obterMencao());
-  const [faltas, setFaltas] = useState(String(resultado.faltas || 0));
-  const [observacao, setObservacao] = useState(resultado.observacao || '');
-  const [respostas, setRespostas] = useState(() => (
-    Array.from({ length: totalQuestoes }, (_, i) => Boolean(resultado.respostas?.[i]))
-  ));
-  const [salvo, setSalvo] = useState(false);
-  const [popupSair, setPopupSair] = useState(false);
-  const [modalMencao, setModalMencao] = useState(false);
-  const [novaMencao, setNovaMencao] = useState({ codigo: '', nome: '', cor: PaletaPersonalizada[4] });
-  const [erroMencao, setErroMencao] = useState('');
-  const [erroSalvar, setErroSalvar] = useState('');
+  const [respostas, setRespostas] = useState(() => questoes.map((_, i) => Boolean(resultado?.respostas?.[i])));
+  const notaInicial = notaDoResultado(resultado);
+  const [nota, setNota] = useState(notaInicial === null ? '' : formatarNota(notaInicial));
+  const [notaManual, setNotaManual] = useState(resultado?.notaManual !== null && resultado?.notaManual !== undefined);
+  const [mencao, setMencao] = useState(resultado?.mencao || null);
+  const [observacao, setObservacao] = useState(() => {
+    if (resultado?.observacao || !preferencias.obsAuto || notaInicial === null) return resultado?.observacao || '';
+    return observacaoAutomatica({ nome: aluno?.nome, nota: notaInicial, acertos: respostas.filter(Boolean).length, total: questoes.length });
+  });
   const [sujo, setSujo] = useState(false);
   const [salvando, setSalvando] = useState(false);
-
-  const marcar = (setter) => (v) => { setter(v); setSalvo(false); setSujo(true); };
-
-  // Pré-preenche a observação automática ao abrir, se a preferência estiver ligada
-  // e ainda não houver observação salva para este resultado.
-  useEffect(() => {
-    if (resultado.observacao) return;
-    AsyncStorage.getItem(CHAVE_PREFERENCIAS)
-      .then((salvas) => {
-        const prefs = salvas ? JSON.parse(salvas) : {};
-        const obsAuto = prefs.obsAuto === undefined ? true : prefs.obsAuto;
-        if (obsAuto) setObservacao(resultado.gerarObservacaoAutomatica(aluno?.nome || 'O aluno'));
-      })
-      .catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [avaliacaoId, alunoId]);
-
-  const alternarResposta = (indice) => {
-    setRespostas((atual) => atual.map((v, i) => (i === indice ? !v : v)));
-    setSalvo(false);
-    setSujo(true);
-  };
-
-  const tentarVoltar = useCallback(() => {
-    if (sujo && !salvo) setPopupSair(true);
-    else router.back();
-  }, [sujo, salvo, router]);
+  const [erro, setErro] = useState('');
+  const [sairSemSalvar, setSairSemSalvar] = useState(false);
 
   if (!avaliacao || !aluno) {
-    return (
-      <LayoutApp titulo="Resultado" podeVoltar>
-        <View style={e.vazio}>
-          <Ionicons name="alert-circle-outline" size={48} color={Cores.textoClaro} />
-          <Text style={e.vazioTexto}>Resultado não encontrado para este aluno.</Text>
-        </View>
-      </LayoutApp>
-    );
+    return <Tela titulo="Lançar nota" podeVoltar><EstadoVazio icone="alert-circle-outline" titulo="Aluno ou avaliação não encontrados" /></Tela>;
   }
 
-  const notaNum = Math.max(0, Math.min(10, parseFloat(String(nota).replace(',', '.')) || 0));
-  const defMencao = mencoes.find(m => m.codigo === mencaoSel);
-  const corNota = notaNum >= 6 ? Cores.primaria : Cores.coral;
+  const acertos = respostas.filter(Boolean).length;
+  const notaPorQuestoes = questoes.length ? Number(((acertos / questoes.length) * 10).toFixed(1)) : null;
+  const notaAtual = usaNota ? lerNota(nota) : notaPorQuestoes;
+  const mencaoSugerida = mencaoPorNota(notaAtual, mencoes);
+  const mencaoFinal = mencao || mencaoSugerida?.codigo || null;
+
+  // Fila de alunos da turma (ordem alfabética) para navegar e avançar.
+  const fila = [...buscarAlunosPorTurma(avaliacao.turmaId)].sort((a, b) => a.nome.localeCompare(b.nome));
+  const posicao = fila.findIndex((a) => idsIguais(a.id, aluno.id));
+  const irPara = (outro) => router.replace(`/professor/resultado-aluno/${avaliacao.id}/${outro.id}`);
+
+  const marcar = () => { setSujo(true); setErro(''); };
+
+  const alternarQuestao = (indice) => {
+    const novas = respostas.map((v, i) => (i === indice ? !v : v));
+    setRespostas(novas);
+    if (usaNota && !notaManual) {
+      setNota(formatarNota(Number(((novas.filter(Boolean).length / novas.length) * 10).toFixed(1))));
+    }
+    marcar();
+  };
+
+  const ajustarNota = (delta) => {
+    const atual = lerNota(nota) ?? 0;
+    setNota(formatarNota(Math.max(0, Math.min(10, Number((atual + delta).toFixed(1))))));
+    setNotaManual(true);
+    marcar();
+  };
 
   const salvar = async () => {
+    if (usaNota && (notaAtual === null || notaAtual < 0 || notaAtual > 10)) {
+      setErro('Informe uma nota entre 0 e 10.');
+      return;
+    }
+    if (!usaNota && !mencaoFinal) {
+      setErro('Escolha uma menção.');
+      return;
+    }
     setSalvando(true);
     try {
-      setErroSalvar('');
-      await salvarResultado(avaliacaoId, alunoId, {
-        notaManual: mostrarNota ? notaNum : null,
-        mencao: mostrarMencao ? mencaoSel : null,
-        faltas: parseInt(faltas, 10) || 0,
-        observacao,
-        respostas: totalQuestoes > 0 ? respostas : undefined,
+      await salvarResultado(avaliacao.id, aluno.id, {
+        notaManual: usaNota ? notaAtual : null,
+        mencao: usaMencao ? mencaoFinal : null,
+        faltas: resultado?.faltas || 0,
+        observacao: observacao.trim(),
+        respostas: questoes.length ? respostas : undefined,
       });
-      setSalvo(true);
       setSujo(false);
-      setTimeout(() => setSalvo(false), 2500);
+      const resultadosDaAvaliacao = buscarResultadosPorAvaliacao(avaliacao.id);
+      const proximo = fila.find((a, i) => i > posicao && !resultadosDaAvaliacao.some((r) => idsIguais(r.alunoId, a.id)))
+        || fila.find((a) => !idsIguais(a.id, aluno.id) && !resultadosDaAvaliacao.some((r) => idsIguais(r.alunoId, a.id)));
+      if (preferencias.avancarAposSalvar && proximo) {
+        mostrarToast(`Nota de ${aluno.nome.split(' ')[0]} salva. Próximo: ${proximo.nome.split(' ')[0]}.`);
+        irPara(proximo);
+      } else {
+        mostrarToast(proximo ? 'Nota salva.' : 'Nota salva. Todos os alunos foram corrigidos!');
+        router.back();
+      }
     } catch (falha) {
-      setSalvo(false);
-      setErroSalvar(falha.message || 'Não foi possível salvar o resultado.');
+      setErro(falha.message || 'Não foi possível salvar.');
     } finally {
       setSalvando(false);
     }
   };
 
-  const regenerar = () => {
-    setObservacao(resultado.gerarObservacaoAutomatica(aluno.nome));
-    setSalvo(false);
-    setSujo(true);
-  };
-
-  // ao escolher uma menção, sincroniza a nota para o meio da faixa (se quantitativo)
-  const escolherMencao = (m) => {
-    setMencaoSel(m.codigo);
-    if (mostrarNota) {
-      const media = ((Number(m.notaMin) + Number(m.notaMax)) / 2).toFixed(1);
-      setNota(media);
-    }
-    setSalvo(false);
-    setSujo(true);
-  };
-
-  const criarMencao = async () => {
-    const cod = novaMencao.codigo.trim().toUpperCase();
-    if (!cod || !novaMencao.nome.trim()) { setErroMencao('Preencha o código e o nome.'); return; }
-    if (mencoes.some(m => m.codigo === cod)) { setErroMencao('Já existe uma menção com esse código.'); return; }
-    try {
-      setErroMencao('');
-      await adicionarMencao({ codigo: cod, nome: novaMencao.nome.trim(), cor: novaMencao.cor, notaMin: 0, notaMax: 10 });
-      setMencaoSel(cod);
-      setNovaMencao({ codigo: '', nome: '', cor: PaletaPersonalizada[4] });
-      setModalMencao(false);
-      setSujo(true);
-    } catch (falha) {
-      setErroMencao(falha.message || 'Não foi possível criar a menção.');
-    }
-  };
+  const corNota = corDaNota(notaAtual, Cores);
 
   return (
-    <LayoutApp
+    <Tela
       titulo={aluno.nome}
-      subtitulo={`${avaliacao.titulo} · ${tipo?.nome || avaliacao.disciplina}`}
+      subtitulo={`${avaliacao.titulo} · ${posicao + 1} de ${fila.length}`}
       podeVoltar
-      onVoltarPersonalizado={tentarVoltar}
+      aoVoltar={() => (sujo ? setSairSemSalvar(true) : router.back())}
+      rodape={(
+        <View style={e.rodape}>
+          {erro ? <Text style={e.erro}>{erro}</Text> : null}
+          <View style={e.rodapeLinha}>
+            <Botao icone="chevron-back" variante="secundario" desabilitado={posicao <= 0 || sujo} aoPressionar={() => irPara(fila[posicao - 1])} style={e.navegar} />
+            <Botao titulo={resultado ? 'Salvar alterações' : 'Salvar nota'} icone="checkmark" carregando={salvando} aoPressionar={salvar} style={{ flex: 1 }} />
+            <Botao icone="chevron-forward" variante="secundario" desabilitado={posicao >= fila.length - 1 || sujo} aoPressionar={() => irPara(fila[posicao + 1])} style={e.navegar} />
+          </View>
+        </View>
+      )}
     >
-      {/* RESUMO */}
-      <View style={e.resumo}>
-        <View style={e.resumoEsq}>
-          <Text style={e.resumoRotulo}>Matrícula</Text>
-          <Text style={e.resumoValor}>{aluno.matricula}</Text>
-          {totalQuestoes > 0 && (
-            <>
-              <Text style={[e.resumoRotulo, { marginTop: 10 }]}>Acertos</Text>
-              <Text style={e.resumoValor}>{respostas.filter(Boolean).length} / {totalQuestoes}</Text>
-            </>
-          )}
-        </View>
-        <View style={e.resumoDir}>
-          {mostrarNota && (
-            <View style={[e.notaCirculo, { borderColor: corNota }]}>
-              <Text style={[e.notaCirculoTexto, { color: corNota }]}>{notaNum.toFixed(1)}</Text>
-              <Text style={e.notaCirculoLegenda}>nota</Text>
-            </View>
-          )}
-          {mostrarMencao && mencaoSel && (
-            <MencaoBadge codigo={mencaoSel} cor={defMencao?.cor || Cores.roxo} tamanho="grande" />
-          )}
-        </View>
-      </View>
+      {questoes.length ? (
+        <>
+          <Secao titulo={`Questões · ${acertos}/${questoes.length} certas`} acao={respostas.every(Boolean) ? 'Desmarcar todas' : 'Marcar todas'} aoPressionarAcao={() => {
+            const todas = !respostas.every(Boolean);
+            setRespostas(questoes.map(() => todas));
+            if (usaNota && !notaManual) setNota(formatarNota(todas ? 10 : 0));
+            marcar();
+          }}
+          />
+          <View style={e.questoes}>
+            {questoes.map((questao, i) => (
+              <Pressable
+                key={questao.id}
+                onPress={() => alternarQuestao(i)}
+                style={[e.questao, respostas[i] ? e.certa : e.errada]}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: respostas[i] }}
+                accessibilityLabel={`Questão ${i + 1}: ${questao.enunciado}`}
+              >
+                <Ionicons name={respostas[i] ? 'checkmark' : 'close'} size={16} color={respostas[i] ? Cores.sucesso : Cores.perigo} />
+                <Text style={[e.questaoNumero, { color: respostas[i] ? Cores.sucesso : Cores.perigo }]}>{i + 1}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      ) : null}
 
-      {/* MOLDAR NOTA */}
-      {mostrarNota && (
-        <View style={e.cartao}>
-          <Text style={e.cartaoTitulo}>
-            <Ionicons name="calculator-outline" size={16} color={Cores.primaria} /> Nota quantitativa
-          </Text>
-          <Text style={e.cartaoDescricao}>Defina livremente a nota de 0 a 10. Use os botões ou digite.</Text>
-          <View style={e.linhaNota}>
-            <TouchableOpacity style={e.passo} onPress={() => marcar(setNota)(Math.max(0, notaNum - 0.5).toFixed(1))}>
-              <Ionicons name="remove" size={22} color={Cores.primaria} />
-            </TouchableOpacity>
-            <TextInput
-              style={[e.inputNota, Platform.OS === 'web' && { outlineStyle: 'none' }]}
-              value={String(nota)}
-              onChangeText={marcar(setNota)}
-              keyboardType="decimal-pad"
+      {usaNota ? (
+        <Cartao>
+          <Text style={e.rotulo}>Nota (0 a 10)</Text>
+          <View style={e.notaLinha}>
+            <Botao icone="remove" variante="secundario" compacto aoPressionar={() => ajustarNota(-0.5)} />
+            <Campo
+              valor={nota}
+              aoMudar={(v) => { setNota(v.replace(/[^0-9.,]/g, '')); setNotaManual(true); marcar(); }}
+              tipoTeclado="decimal-pad"
+              placeholder="—"
+              style={e.notaCampo}
               maxLength={4}
               textAlign="center"
             />
-            <TouchableOpacity style={e.passo} onPress={() => marcar(setNota)(Math.min(10, notaNum + 0.5).toFixed(1))}>
-              <Ionicons name="add" size={22} color={Cores.primaria} />
-            </TouchableOpacity>
+            <Botao icone="add" variante="secundario" compacto aoPressionar={() => ajustarNota(0.5)} />
+            <View style={[e.notaSelo, { backgroundColor: comAlfa(corNota, 0.12) }]}>
+              <Text style={[e.notaGrande, { color: corNota }]}>{formatarNota(notaAtual)}</Text>
+            </View>
           </View>
-          {/* barra de progresso */}
-          <View style={e.barraFundo}>
-            <View style={[e.barraPreenche, { width: `${notaNum * 10}%`, backgroundColor: corNota }]} />
-          </View>
-        </View>
-      )}
+          {questoes.length && notaManual && notaPorQuestoes !== notaAtual ? (
+            <Pressable onPress={() => { setNota(formatarNota(notaPorQuestoes)); setNotaManual(false); marcar(); }} hitSlop={6}>
+              <Text style={e.sugestao}>Usar nota pelas questões: {formatarNota(notaPorQuestoes)}</Text>
+            </Pressable>
+          ) : null}
+        </Cartao>
+      ) : null}
 
-      {/* MOLDAR MENÇÃO */}
-      {mostrarMencao && (
-        <View style={e.cartao}>
-          <View style={e.linhaCartaoTitulo}>
-            <Text style={e.cartaoTitulo}>
-              <Ionicons name="ribbon-outline" size={16} color={Cores.primaria} /> Menção qualitativa
-            </Text>
-            <TouchableOpacity onPress={() => { setErroMencao(''); setModalMencao(true); }}>
-              <Text style={e.adicionarMencao}>+ Nova</Text>
-            </TouchableOpacity>
-          </View>
-          <Text style={e.cartaoDescricao}>Selecione a menção que melhor representa o desenvolvimento do aluno.</Text>
-          <View style={e.gradeMencoes}>
-            {mencoes.map((m) => {
-              const ativo = mencaoSel === m.codigo;
+      {usaMencao ? (
+        <Cartao>
+          <Text style={e.rotulo}>Menção{mencao ? '' : mencaoSugerida ? ' (sugerida pela nota)' : ''}</Text>
+          <View style={e.mencoes}>
+            {mencoesOrdenadas.map((m) => {
+              const ativa = mencaoFinal === m.codigo;
               return (
-                <PressavelAnimado
-                  key={m.codigo}
-                  style={[e.mencaoOpcao, { borderColor: m.cor }, ativo && { backgroundColor: m.cor }]}
-                  onPress={() => escolherMencao(m)}
-                  escala={0.96}
+                <Pressable
+                  key={m.id}
+                  onPress={() => { setMencao(ativa && mencao ? null : m.codigo); marcar(); }}
+                  style={[e.mencao, { borderColor: m.cor }, ativa && { backgroundColor: m.cor }]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: ativa }}
+                  accessibilityLabel={`${m.codigo}: ${m.nome}`}
                 >
-                  <Text style={[e.mencaoCodigo, { color: ativo ? Cores.branco : m.cor }]}>{m.codigo}</Text>
-                  <Text style={[e.mencaoNome, { color: ativo ? Cores.branco : Cores.texto }]} numberOfLines={1}>{m.nome}</Text>
-                </PressavelAnimado>
+                  <Text style={[e.mencaoCodigo, { color: ativa ? Cores.branco : m.cor }]}>{m.codigo}</Text>
+                  <Text style={[e.mencaoNome, { color: ativa ? Cores.branco : Cores.textoClaro }]} numberOfLines={2}>{m.nome}</Text>
+                </Pressable>
               );
             })}
           </View>
+          {mencoes.length === 0 ? <Text style={e.sugestao}>Nenhuma menção cadastrada na escala da escola.</Text> : null}
+        </Cartao>
+      ) : null}
+
+      <Cartao>
+        <View style={e.obsTopo}>
+          <Text style={e.rotulo}>Observação para o aluno</Text>
+          <Pressable
+            onPress={() => { setObservacao(observacaoAutomatica({ nome: aluno.nome, nota: notaAtual, acertos, total: questoes.length })); marcar(); }}
+            hitSlop={8}
+            accessibilityRole="button"
+            style={e.gerar}
+          >
+            <Ionicons name="sparkles-outline" size={15} color={Cores.roxo} />
+            <Text style={e.gerarTexto}>Sugerir</Text>
+          </Pressable>
         </View>
-      )}
-
-      {/* FALTAS */}
-      <View style={e.cartao}>
-        <Text style={e.cartaoTitulo}>
-          <Ionicons name="calendar-outline" size={16} color={Cores.primaria} /> Faltas
-        </Text>
-        <View style={e.linhaNota}>
-          <TouchableOpacity style={e.passo} onPress={() => marcar(setFaltas)(String(Math.max(0, (parseInt(faltas, 10) || 0) - 1)))}>
-            <Ionicons name="remove" size={22} color={Cores.primaria} />
-          </TouchableOpacity>
-          <TextInput
-            style={[e.inputNota, Platform.OS === 'web' && { outlineStyle: 'none' }]}
-            value={String(faltas)}
-            onChangeText={marcar(setFaltas)}
-            keyboardType="number-pad"
-            maxLength={3}
-            textAlign="center"
-          />
-          <TouchableOpacity style={e.passo} onPress={() => marcar(setFaltas)(String((parseInt(faltas, 10) || 0) + 1))}>
-            <Ionicons name="add" size={22} color={Cores.primaria} />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* DESEMPENHO POR QUESTÃO */}
-      {totalQuestoes > 0 && (
-        <>
-          <Text style={e.secaoTitulo}>Desempenho por questão</Text>
-          <Text style={e.dicaQuestoes}>Toque em uma questão para marcar certo ou errado.</Text>
-          <View style={e.listaQuestoes}>
-            {avaliacao.questoes.map((q, idx) => {
-              const correta = respostas[idx];
-              return (
-                <TouchableOpacity key={q.id} style={e.linhaQuestao} onPress={() => alternarResposta(idx)} activeOpacity={0.7}>
-                  <Text style={e.qNumero}>{String(idx + 1).padStart(2, '0')}</Text>
-                  <Text style={e.qTexto} numberOfLines={2}>{q.enunciado}</Text>
-                  <View style={[e.qStatus, { backgroundColor: correta ? Cores.verde : Cores.coral }]}>
-                    <Ionicons name={correta ? 'checkmark' : 'close'} size={16} color={Cores.branco} />
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </>
-      )}
-
-      {/* OBSERVAÇÃO HUMANIZADA */}
-      <View style={e.cartao}>
-        <Text style={e.cartaoTitulo}>
-          <Ionicons name="chatbubbles-outline" size={16} color={Cores.primaria} /> Observação do aluno
-        </Text>
-        <Text style={e.cartaoDescricao}>
-          Edite para personalizar — a essência da avaliação humanizada.
-        </Text>
-        <TextInput
-          style={[e.textarea, Platform.OS === 'web' && { outlineStyle: 'none' }]}
-          value={observacao}
-          onChangeText={marcar(setObservacao)}
+        <Campo
+          valor={observacao}
+          aoMudar={(v) => { setObservacao(v); marcar(); }}
+          placeholder="Pontos fortes, o que melhorar, próximos passos..."
           multiline
-          textAlignVertical="top"
-          placeholder="Escreva a observação do aluno..."
-          placeholderTextColor={Cores.textoClaro}
+          style={{ marginBottom: 0 }}
         />
-        <View style={e.obsAcoes}>
-          <Botao titulo="Regenerar" variante="contorno" icone="refresh-outline" aoPressionar={regenerar} style={{ flex: 1 }} />
-        </View>
-      </View>
-
-      {/* SALVAR TUDO */}
-      <Botao
-        titulo="Salvar resultado"
-        icone="save-outline"
-        variante="sucesso"
-        aoPressionar={salvar}
-        carregando={salvando}
-        style={{ marginTop: 18 }}
-      />
-      {erroSalvar ? <Text style={e.erroSalvar}>{erroSalvar}</Text> : null}
-      {salvo && (
-        <View style={e.salvoAviso}>
-          <Ionicons name="checkmark-circle" size={16} color={Cores.verde} />
-          <Text style={e.salvoTexto}>Resultado salvo com sucesso!</Text>
-        </View>
-      )}
-
-      {/* MODAL NOVA MENÇÃO */}
-      <ModalFormulario visivel={modalMencao} aoFechar={() => setModalMencao(false)} titulo="Nova menção">
-        <View style={[e.previaMencao]}>
-          <MencaoBadge codigo={novaMencao.codigo || '??'} cor={novaMencao.cor} tamanho="grande" />
-          <Text style={e.previaMencaoNome}>{novaMencao.nome || 'Nome da menção'}</Text>
-        </View>
-        <Campo rotulo="Código (sigla)" valor={novaMencao.codigo} aoMudar={(v) => setNovaMencao(p => ({ ...p, codigo: v }))} placeholder="Ex: PD" />
-        <Campo rotulo="Nome completo" valor={novaMencao.nome} aoMudar={(v) => setNovaMencao(p => ({ ...p, nome: v }))} placeholder="Ex: Plenamente Desenvolvido" />
-        <SeletorCor valor={novaMencao.cor} aoSelecionar={(c) => setNovaMencao(p => ({ ...p, cor: c }))} />
-        {erroMencao ? <Text style={e.erro}>{erroMencao}</Text> : null}
-        <View style={e.obsAcoes}>
-          <Botao titulo="Cancelar" variante="contorno" aoPressionar={() => setModalMencao(false)} style={{ flex: 1 }} />
-          <Botao titulo="Criar" aoPressionar={criarMencao} cor={novaMencao.cor} style={{ flex: 1 }} />
-        </View>
-      </ModalFormulario>
+      </Cartao>
 
       <PopupConfirmacao
-        visivel={popupSair}
-        mensagem="Quer mesmo sair sem salvar?"
-        aoConfirmar={() => { setPopupSair(false); router.back(); }}
-        aoCancelar={() => setPopupSair(false)}
+        visivel={sairSemSalvar}
+        titulo="Descartar alterações?"
+        mensagem="A nota deste aluno ainda não foi salva."
+        textoConfirmar="Descartar"
+        textoCancelar="Continuar editando"
+        perigo
+        aoCancelar={() => setSairSemSalvar(false)}
+        aoConfirmar={() => { setSairSemSalvar(false); router.back(); }}
       />
-    </LayoutApp>
+    </Tela>
   );
 }
 
 const e = StyleSheet.create({
-  resumo: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    backgroundColor: Cores.fundo, borderRadius: 16, padding: 18,
-    borderWidth: 1, borderColor: Cores.bordaSuave, ...sombra(3), marginBottom: 16,
+  rotulo: { fontSize: 13, fontWeight: '700', color: Cores.textoClaro, marginBottom: Espaco.sm },
+  questoes: { flexDirection: 'row', flexWrap: 'wrap', gap: Espaco.sm },
+  questao: {
+    width: 58, height: 52, borderRadius: Raio.md, borderWidth: 2,
+    alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 2,
   },
-  resumoEsq: { flex: 1 },
-  resumoRotulo: { fontSize: 11, color: Cores.textoClaro, fontWeight: '700', textTransform: 'uppercase' },
-  resumoValor: { fontSize: 18, color: Cores.texto, fontWeight: '800', marginTop: 2 },
-  resumoDir: { alignItems: 'center', gap: 10 },
-  notaCirculo: {
-    width: 76, height: 76, borderRadius: 38, borderWidth: 4,
-    justifyContent: 'center', alignItems: 'center', backgroundColor: Cores.fundo,
+  certa: { borderColor: Cores.sucesso, backgroundColor: comAlfa(Cores.sucesso, 0.08) },
+  errada: { borderColor: comAlfa(Cores.perigo, 0.5), backgroundColor: comAlfa(Cores.perigo, 0.05) },
+  questaoNumero: { fontSize: 16, fontWeight: '800' },
+  notaLinha: { flexDirection: 'row', alignItems: 'center', gap: Espaco.sm },
+  notaCampo: { width: 76, marginBottom: 0 },
+  notaSelo: { flex: 1, height: 50, borderRadius: Raio.md, alignItems: 'center', justifyContent: 'center' },
+  notaGrande: { fontSize: 26, fontWeight: '900' },
+  sugestao: { fontSize: 13, color: Cores.primaria, fontWeight: '700', marginTop: Espaco.sm },
+  mencoes: { flexDirection: 'row', flexWrap: 'wrap', gap: Espaco.sm },
+  mencao: {
+    width: '48%', flexGrow: 1, borderWidth: 2, borderRadius: Raio.md, padding: Espaco.sm, minHeight: 64,
   },
-  notaCirculoTexto: { fontSize: 24, fontWeight: '900' },
-  notaCirculoLegenda: { fontSize: 10, color: Cores.textoClaro, fontWeight: '700', textTransform: 'uppercase' },
-  cartao: {
-    backgroundColor: Cores.fundo, borderRadius: 16, padding: 16,
-    borderWidth: 1, borderColor: Cores.bordaSuave, ...sombra(2), marginBottom: 16,
+  mencaoCodigo: { fontSize: 18, fontWeight: '900' },
+  mencaoNome: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  obsTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  gerar: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: Espaco.sm,
+    paddingHorizontal: 10, paddingVertical: 4, borderRadius: Raio.total, backgroundColor: comAlfa(Cores.roxo, 0.1),
   },
-  linhaCartaoTitulo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cartaoTitulo: { fontSize: 15, fontWeight: '800', color: Cores.primaria, marginBottom: 4 },
-  cartaoDescricao: { fontSize: 12, color: Cores.textoClaro, marginBottom: 12, lineHeight: 17 },
-  adicionarMencao: { fontSize: 12, fontWeight: '800', color: Cores.azul },
-  linhaNota: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 },
-  passo: {
-    width: 46, height: 46, borderRadius: 23, backgroundColor: Cores.fundoCartao,
-    justifyContent: 'center', alignItems: 'center', borderWidth: 1.5, borderColor: Cores.bordaSuave,
-  },
-  inputNota: {
-    width: 90, fontSize: 28, fontWeight: '900', color: Cores.texto,
-    backgroundColor: Cores.fundoInput, borderRadius: 12, paddingVertical: 6,
-  },
-  barraFundo: { height: 8, backgroundColor: Cores.fundoInput, borderRadius: 4, marginTop: 16, overflow: 'hidden' },
-  barraPreenche: { height: 8, borderRadius: 4 },
-  gradeMencoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  mencaoOpcao: {
-    flexGrow: 1, minWidth: '47%', borderRadius: 12, borderWidth: 2,
-    paddingVertical: 12, paddingHorizontal: 12, alignItems: 'center', backgroundColor: Cores.fundo,
-  },
-  mencaoCodigo: { fontSize: 20, fontWeight: '900' },
-  mencaoNome: { fontSize: 11, fontWeight: '700', marginTop: 2, textAlign: 'center' },
-  secaoTitulo: { fontSize: 16, fontWeight: '800', color: Cores.primaria, marginBottom: 2 },
-  dicaQuestoes: { fontSize: 11, color: Cores.textoClaro, marginBottom: 10 },
-  listaQuestoes: { gap: 8, marginBottom: 16 },
-  linhaQuestao: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: Cores.fundo, borderRadius: 12, padding: 12,
-    borderWidth: 1, borderColor: Cores.bordaSuave,
-  },
-  qNumero: { fontSize: 13, fontWeight: '800', color: Cores.textoClaro },
-  qTexto: { flex: 1, fontSize: 13, color: Cores.texto },
-  qStatus: { width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
-  textarea: {
-    minHeight: 130, backgroundColor: Cores.fundoInput, borderRadius: 12,
-    padding: 14, fontSize: 14, color: Cores.texto, lineHeight: 20,
-  },
-  obsAcoes: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  salvoAviso: { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center', marginTop: 12 },
-  salvoTexto: { color: Cores.verde, fontWeight: '700', fontSize: 13 },
-  erroSalvar: { color: Cores.coral, fontSize: 12, textAlign: 'center', marginTop: 10 },
-  previaMencao: { alignItems: 'center', gap: 10, marginBottom: 14, backgroundColor: Cores.fundoCartao, borderRadius: 12, padding: 16 },
-  previaMencaoNome: { fontSize: 14, fontWeight: '700', color: Cores.texto },
-  erro: { color: Cores.coral, fontSize: 12, marginBottom: 6 },
-  vazio: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  vazioTexto: { color: Cores.textoClaro, marginTop: 10, fontSize: 14, textAlign: 'center' },
+  gerarTexto: { fontSize: 13, fontWeight: '800', color: Cores.roxo },
+  rodape: { gap: Espaco.sm },
+  rodapeLinha: { flexDirection: 'row', gap: Espaco.sm },
+  navegar: { width: 54, paddingHorizontal: 0 },
+  erro: { color: Cores.perigo, fontSize: 14, fontWeight: '600', textAlign: 'center' },
 });

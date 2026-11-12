@@ -5,6 +5,7 @@ const usuariosRotas = require('./usuariosRotas');
 const alunosRotas = require('./alunosRotas');
 const desempenhosRotas = require('./desempenhosRotas');
 const dadosIniciaisRotas = require('./dadosIniciaisRotas');
+const frequenciasRotas = require('./frequenciasRotas');
 const entidades = require('./entidadesRotas');
 
 const api = Router();
@@ -19,8 +20,8 @@ api.get('/', (req, res) => {
         '/api/auth', '/api/usuarios', '/api/instituicoes', '/api/disciplinas',
         '/api/turmas', '/api/grupos', '/api/tipos-avaliacao', '/api/mencoes',
         '/api/alunos', '/api/avaliacoes', '/api/questoes', '/api/desempenhos',
-        '/api/feedbacks', '/api/progresso', '/api/relatorios', '/api/conteudos',
-        '/api/dados-iniciais',
+        '/api/feedbacks', '/api/conteudos',
+        '/api/frequencias', '/api/dados-iniciais',
       ],
     },
   });
@@ -40,8 +41,7 @@ api.use('/questoes', entidades.questoes);
 api.use('/desempenhos', desempenhosRotas);
 api.use('/dados-iniciais', dadosIniciaisRotas);
 api.use('/feedbacks', entidades.feedbacks);
-api.use('/progresso', entidades.progresso);
-api.use('/relatorios', entidades.relatorios);
 api.use('/conteudos', entidades.conteudos);
+api.use('/frequencias', frequenciasRotas);
 
 module.exports = api;

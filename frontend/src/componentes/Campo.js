@@ -1,94 +1,97 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import {
+  View, Text, TextInput, Pressable, StyleSheet,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Cores } from '../estilos/tema';
+import { Cores, Espaco, Raio } from '../estilos/tema';
 
 /**
- * Campo de entrada estilizado.
- * Suporta texto, senha (com alternância de visibilidade) e botão de limpar.
+ * Campo de texto com rótulo, mensagem de erro e alternância de senha.
+ * Demais props (autoCapitalize, autoComplete, returnKeyType...) vão direto ao TextInput.
  */
 export default function Campo({
   rotulo,
   valor,
   aoMudar,
   segura = false,
-  placeholder = 'Digite aqui',
+  placeholder,
   tipoTeclado = 'default',
   erro,
+  ajuda,
   multiline = false,
+  icone,
+  style,
+  ...resto
 }) {
-  const [mostrarSenha, setMostrarSenha] = useState(false);
   const [focado, setFocado] = useState(false);
+  const [visivel, setVisivel] = useState(false);
 
   return (
-    <View style={e.bloco}>
-      <View style={[e.campo, focado && e.campoFocado, erro && e.campoErro]}>
-        <View style={e.linha}>
-          <View style={{ flex: 1 }}>
-            {rotulo ? <Text style={e.rotulo}>{rotulo}</Text> : null}
-            <TextInput
-              value={valor}
-              onChangeText={aoMudar}
-              secureTextEntry={segura && !mostrarSenha}
-              placeholder={placeholder}
-              placeholderTextColor={Cores.textoClaro}
-              keyboardType={tipoTeclado}
-              autoCapitalize="none"
-              autoCorrect={false}
-              onFocus={() => setFocado(true)}
-              onBlur={() => setFocado(false)}
-              multiline={multiline}
-              numberOfLines={multiline ? 4 : 1}
-              textAlignVertical={multiline ? 'top' : 'center'}
-              style={[
-                e.input,
-                multiline && e.inputMultilinha,
-                Platform.OS === 'web' && { outlineStyle: 'none' },
-              ]}
-            />
-          </View>
-
-          {segura ? (
-            <TouchableOpacity
-              onPress={() => setMostrarSenha(v => !v)}
-              style={e.botaoIcone}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Ionicons name={mostrarSenha ? 'eye-off-outline' : 'eye-outline'} size={18} color={Cores.textoClaro} />
-            </TouchableOpacity>
-          ) : !multiline && valor && valor.length > 0 ? (
-            <TouchableOpacity
-              onPress={() => aoMudar('')}
-              style={e.botaoIcone}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Ionicons name="close-circle-outline" size={18} color={Cores.textoClaro} />
-            </TouchableOpacity>
-          ) : null}
-        </View>
+    <View style={[e.bloco, style]}>
+      {rotulo ? <Text style={e.rotulo}>{rotulo}</Text> : null}
+      <View style={[e.campo, focado && e.focado, erro && e.comErro, multiline && e.multilinha]}>
+        {icone ? <Ionicons name={icone} size={19} color={Cores.textoFraco} style={e.icone} /> : null}
+        <TextInput
+          value={valor === null || valor === undefined ? '' : String(valor)}
+          onChangeText={aoMudar}
+          secureTextEntry={segura && !visivel}
+          placeholder={placeholder}
+          placeholderTextColor={Cores.textoFraco}
+          keyboardType={tipoTeclado}
+          multiline={multiline}
+          textAlignVertical={multiline ? 'top' : 'center'}
+          onFocus={() => setFocado(true)}
+          onBlur={() => setFocado(false)}
+          style={[e.input, multiline && e.inputMultilinha]}
+          accessibilityLabel={rotulo || placeholder}
+          {...resto}
+        />
+        {segura ? (
+          <Pressable onPress={() => setVisivel((v) => !v)} hitSlop={10} accessibilityLabel={visivel ? 'Ocultar senha' : 'Mostrar senha'}>
+            <Ionicons name={visivel ? 'eye-off-outline' : 'eye-outline'} size={20} color={Cores.textoClaro} />
+          </Pressable>
+        ) : null}
+        {!segura && !multiline && valor && focado ? (
+          <Pressable onPress={() => aoMudar('')} hitSlop={10} accessibilityLabel="Limpar">
+            <Ionicons name="close-circle" size={18} color={Cores.textoFraco} />
+          </Pressable>
+        ) : null}
       </View>
-      {erro ? <Text style={e.erro}>{erro}</Text> : null}
+      {erro ? <Text style={e.erro}>{erro}</Text> : ajuda ? <Text style={e.ajuda}>{ajuda}</Text> : null}
     </View>
   );
 }
 
+export function Busca({ valor, aoMudar, placeholder = 'Buscar' }) {
+  return (
+    <Campo
+      valor={valor}
+      aoMudar={aoMudar}
+      placeholder={placeholder}
+      icone="search"
+      autoCorrect={false}
+      autoCapitalize="none"
+      returnKeyType="search"
+      style={{ marginBottom: 0 }}
+    />
+  );
+}
+
 const e = StyleSheet.create({
-  bloco: { marginBottom: 10 },
+  bloco: { marginBottom: Espaco.md },
+  rotulo: { fontSize: 13, fontWeight: '700', color: Cores.textoClaro, marginBottom: 6 },
   campo: {
-    backgroundColor: Cores.fundoInput,
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: 8,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
+    flexDirection: 'row', alignItems: 'center', gap: Espaco.sm,
+    minHeight: 50, paddingHorizontal: Espaco.md,
+    backgroundColor: Cores.superficie, borderRadius: Raio.md,
+    borderWidth: 1.5, borderColor: Cores.borda,
   },
-  campoFocado: { borderColor: Cores.primaria },
-  campoErro: { borderColor: Cores.coral },
-  linha: { flexDirection: 'row', alignItems: 'center' },
-  rotulo: { fontSize: 11, fontWeight: '700', color: Cores.texto, letterSpacing: 0.3, marginBottom: 2 },
-  input: { fontSize: 14, color: Cores.texto, paddingVertical: 2 },
-  inputMultilinha: { minHeight: 80, paddingTop: 4 },
-  botaoIcone: { paddingLeft: 10, alignSelf: 'center' },
-  erro: { color: Cores.coral, fontSize: 11, fontWeight: '600', marginTop: 4, marginLeft: 2 },
+  multilinha: { alignItems: 'flex-start', paddingVertical: Espaco.sm },
+  focado: { borderColor: Cores.primaria },
+  comErro: { borderColor: Cores.perigo },
+  icone: { marginRight: -2 },
+  input: { flex: 1, fontSize: 16, color: Cores.texto, paddingVertical: Espaco.sm },
+  inputMultilinha: { minHeight: 96 },
+  erro: { color: Cores.perigo, fontSize: 13, fontWeight: '600', marginTop: 4 },
+  ajuda: { color: Cores.textoFraco, fontSize: 12, marginTop: 4 },
 });

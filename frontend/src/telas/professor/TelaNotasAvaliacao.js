@@ -1,147 +1,155 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Cores, sombra } from '../../estilos/tema';
+import { Cores, Espaco, Raio, comAlfa } from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
-import { ResultadoAvaliacao } from '../../modelos/Avaliacao';
-import LayoutApp from '../../componentes/LayoutApp';
-import EntradaAnimada from '../../componentes/EntradaAnimada';
-import PressavelAnimado from '../../componentes/PressavelAnimado';
+import { formatarData } from '../../util/datas';
+import {
+  notaDoResultado, mencaoDoResultado, corDaNota, formatarNota, mediaPonderada,
+} from '../../util/desempenho';
+import { montarTabelas } from '../../util/tabelasExportacao';
+import Tela from '../../componentes/Tela';
+import Cartao from '../../componentes/Cartao';
+import LinhaLista from '../../componentes/LinhaLista';
+import Botao from '../../componentes/Botao';
+import EstadoVazio from '../../componentes/EstadoVazio';
 import MencaoBadge from '../../componentes/MencaoBadge';
-import { iniciaisDe } from '../../componentes/Avatar';
+import Abas from '../../componentes/Abas';
+import Estatistica, { GradeEstatisticas } from '../../componentes/Estatistica';
+import FormularioAvaliacao from '../../componentes/FormularioAvaliacao';
+import PainelExportar from '../../componentes/PainelExportar';
+import { idsIguais } from '../../util/ids';
 
-/**
- * Tela de notas de uma avaliação (estilo tabela do protótipo).
- * Mostra nota (quantitativa) e/ou menção (qualitativa) conforme o modo.
- * Ao tocar, abre o resultado detalhado do aluno.
- */
+const MODOS = { quantitativo: 'Nota', qualitativo: 'Menção', misto: 'Nota e menção' };
+
 export default function TelaNotasAvaliacao() {
   const router = useRouter();
   const { avaliacaoId } = useLocalSearchParams();
+  const dados = useDados();
   const {
-    buscarAvaliacaoPorId, buscarResultadosPorAvaliacao, buscarTurmaPorId,
-    buscarAlunosPorTurma, buscarTipoPorId, buscarMencaoPorCodigo,
-  } = useDados();
+    buscarAvaliacaoPorId, buscarAlunosPorTurma, buscarResultadosPorAvaliacao, buscarTurmaPorId,
+    buscarTipoPorId, mencoes,
+  } = dados;
+  const [filtro, setFiltro] = useState('todos');
+  const [editando, setEditando] = useState(false);
+  const [exportando, setExportando] = useState(false);
 
   const avaliacao = buscarAvaliacaoPorId(avaliacaoId);
+  const resultados = buscarResultadosPorAvaliacao(avaliacaoId);
+  const alunosTurma = useMemo(
+    () => (avaliacao ? buscarAlunosPorTurma(avaliacao.turmaId) : []),
+    [avaliacao, buscarAlunosPorTurma]
+  );
+
+  const linhas = useMemo(() => [...alunosTurma]
+    .sort((a, b) => a.nome.localeCompare(b.nome))
+    .map((aluno) => {
+      const resultado = resultados.find((r) => idsIguais(r.alunoId, aluno.id));
+      return { aluno, resultado, nota: notaDoResultado(resultado), mencao: mencaoDoResultado(resultado, mencoes) };
+    }), [alunosTurma, resultados, mencoes]);
 
   if (!avaliacao) {
-    return (
-      <LayoutApp titulo="Avaliação" podeVoltar>
-        <View style={e.vazio}>
-          <Ionicons name="alert-circle-outline" size={48} color={Cores.textoClaro} />
-          <Text style={e.vazioTexto}>Avaliação não encontrada.</Text>
-        </View>
-      </LayoutApp>
-    );
+    return <Tela titulo="Avaliação" podeVoltar><EstadoVazio icone="alert-circle-outline" titulo="Avaliação não encontrada" /></Tela>;
   }
 
-  const tipo = buscarTipoPorId(avaliacao.tipo);
-  const modo = avaliacao.modo || 'quantitativo';
-  const mostrarNota = modo !== 'qualitativo';
-  const mostrarMencao = modo !== 'quantitativo';
-
-  const resultados = buscarResultadosPorAvaliacao(avaliacaoId);
   const turma = buscarTurmaPorId(avaliacao.turmaId);
-  const alunosTurma = buscarAlunosPorTurma(avaliacao.turmaId);
-
-  const linhas = alunosTurma.map((al) => {
-    const bruto = resultados.find(r => r.alunoId === al.id);
-    const resultado = bruto ? new ResultadoAvaliacao(bruto) : null;
-    return { aluno: al, resultado };
-  });
+  const tipo = buscarTipoPorId(avaliacao.tipo);
+  const lancadas = linhas.filter((l) => l.resultado);
+  const pendentes = linhas.filter((l) => !l.resultado);
+  const notas = lancadas.map((l) => l.nota).filter((n) => n !== null);
+  const media = mediaPonderada(notas.map((nota) => ({ nota, peso: 1 })));
+  const visiveis = filtro === 'pendentes' ? pendentes : filtro === 'lancadas' ? lancadas : linhas;
+  const abrirAluno = (alunoId) => router.navigate(`/professor/resultado-aluno/${avaliacao.id}/${alunoId}`);
 
   return (
-    <LayoutApp
+    <Tela
       titulo={avaliacao.titulo}
-      subtitulo={`${tipo?.nome || 'Avaliação'} · ${turma?.nome || ''} · ${avaliacao.data}`}
+      subtitulo={[turma?.nome, tipo?.nome, formatarData(avaliacao.data)].filter(Boolean).join(' · ')}
       podeVoltar
+      acoes={[
+        { icone: 'share-outline', rotulo: 'Exportar notas', aoPressionar: () => setExportando(true) },
+        { icone: 'create-outline', rotulo: 'Editar avaliação', aoPressionar: () => setEditando(true) },
+      ]}
+      rodape={pendentes.length ? (
+        <Botao titulo={`Corrigir próximo pendente (${pendentes.length})`} icone="flash-outline" aoPressionar={() => abrirAluno(pendentes[0].aluno.id)} />
+      ) : null}
     >
-      {/* Cabeçalho da tabela */}
-      <View style={e.cabecalhoTabela}>
-        <Text style={[e.colNome, e.thTexto]}>Aluno</Text>
-        <Text style={[e.colFaltas, e.thTexto]}>Faltas</Text>
-        {mostrarNota && <Text style={[e.colNota, e.thTexto]}>Nota</Text>}
-        {mostrarMencao && <Text style={[e.colMencao, e.thTexto]}>Menção</Text>}
-      </View>
+      <GradeEstatisticas>
+        <Estatistica icone="checkmark-done-outline" valor={`${lancadas.length}/${linhas.length}`} rotulo="Lançadas" cor={pendentes.length ? Cores.alerta : Cores.sucesso} />
+        <Estatistica icone="stats-chart-outline" valor={formatarNota(media)} rotulo="Média" cor={corDaNota(media, Cores)} />
+        <Estatistica icone="trophy-outline" valor={notas.length ? formatarNota(Math.max(...notas)) : '—'} rotulo="Maior nota" cor={Cores.azul} />
+      </GradeEstatisticas>
 
-      <View style={{ gap: 8 }}>
-        {linhas.map(({ aluno, resultado }, i) => {
-          const temResultado = !!resultado;
-          const nota = temResultado ? resultado.obterNota10() : null;
-          const faltas = temResultado ? resultado.faltas : 0;
-          const codMencao = temResultado ? resultado.obterMencao() : null;
-          const def = codMencao ? buscarMencaoPorCodigo(codMencao) : null;
-          const corNota = nota == null ? Cores.textoClaro : nota >= 6 ? Cores.verde : Cores.coral;
+      <Cartao style={e.info}>
+        <Text style={e.infoTexto}>
+          Avaliada por <Text style={e.forte}>{MODOS[avaliacao.modo] || 'Nota'}</Text> · {avaliacao.trimestre}º trimestre · peso {formatarNota(avaliacao.peso)}
+        </Text>
+        <Botao
+          compacto
+          variante="secundario"
+          icone="list-outline"
+          titulo={avaliacao.questoes.length ? `${avaliacao.questoes.length} questões` : 'Cadastrar questões'}
+          aoPressionar={() => router.navigate(`/professor/questoes-avaliacao/${avaliacao.id}`)}
+        />
+      </Cartao>
+      {avaliacao.descricao ? <Text style={e.descricao}>{avaliacao.descricao}</Text> : null}
 
-          return (
-            <EntradaAnimada key={aluno.id} indice={i}>
-              <PressavelAnimado
-                style={e.linha}
-                escala={0.98}
-                onPress={() => router.navigate(`/professor/resultado-aluno/${avaliacaoId}/${aluno.id}`)}
-              >
-                <View style={e.avatar}>
-                  <Text style={e.avatarTexto}>{iniciaisDe(aluno.nome)}</Text>
-                </View>
-                <View style={e.colNome}>
-                  <Text style={e.nomeTexto} numberOfLines={1}>{aluno.nome}</Text>
-                  <Text style={e.matriculaTexto}>Mat. {aluno.matricula}</Text>
-                </View>
-                <Text style={[e.colFaltas, e.faltasTexto, faltas > 0 && { color: Cores.coral }]}>{faltas}</Text>
-                {mostrarNota && (
-                  <View style={e.colNota}>
-                    <Text style={[e.notaTexto, { color: corNota }]}>{nota == null ? '—' : nota.toFixed(1)}</Text>
-                  </View>
-                )}
-                {mostrarMencao && (
-                  <View style={e.colMencao}>
-                    {codMencao ? (
-                      <MencaoBadge codigo={codMencao} cor={def?.cor || Cores.roxo} tamanho="pequeno" />
-                    ) : (
-                      <Text style={e.matriculaTexto}>—</Text>
-                    )}
-                  </View>
-                )}
-                <Ionicons name="chevron-forward" size={18} color={Cores.textoClaro} style={{ marginLeft: 4 }} />
-              </PressavelAnimado>
-            </EntradaAnimada>
-          );
-        })}
-      </View>
+      <Abas
+        abas={[
+          { valor: 'todos', rotulo: 'Todos', contagem: linhas.length },
+          { valor: 'pendentes', rotulo: 'Pendentes', contagem: pendentes.length },
+          { valor: 'lancadas', rotulo: 'Lançadas', contagem: lancadas.length },
+        ]}
+        valor={filtro}
+        aoMudar={setFiltro}
+      />
 
-      <View style={e.dica}>
-        <Ionicons name="hand-left-outline" size={16} color={Cores.primaria} />
-        <Text style={e.dicaTexto}>Toque em um aluno para ver e moldar a nota, a menção e a observação.</Text>
-      </View>
-    </LayoutApp>
+      {visiveis.length === 0 ? (
+        <EstadoVazio
+          icone={filtro === 'pendentes' ? 'checkmark-done-outline' : 'people-outline'}
+          titulo={filtro === 'pendentes' ? 'Tudo corrigido!' : linhas.length ? 'Nenhuma nota lançada' : 'Turma sem alunos'}
+        />
+      ) : visiveis.map(({ aluno, resultado, nota, mencao }) => {
+        const definicao = mencoes.find((m) => m.codigo === mencao);
+        return (
+          <LinhaLista
+            key={aluno.id}
+            titulo={aluno.nome}
+            subtitulo={resultado ? (resultado.observacao ? resultado.observacao : 'Nota lançada') : 'Pendente'}
+            cor={resultado ? corDaNota(nota, Cores) : Cores.textoFraco}
+            direita={resultado ? (
+              <View style={e.direita}>
+                {avaliacao.modo !== 'qualitativo' ? <Text style={[e.nota, { color: corDaNota(nota, Cores) }]}>{formatarNota(nota)}</Text> : null}
+                {avaliacao.modo !== 'quantitativo' ? <MencaoBadge codigo={mencao} cor={definicao?.cor} /> : null}
+              </View>
+            ) : <View style={e.pendente}><Text style={e.pendenteTexto}>Lançar</Text></View>}
+            aoPressionar={() => abrirAluno(aluno.id)}
+          />
+        );
+      })}
+
+      <FormularioAvaliacao visivel={editando} aoFechar={() => setEditando(false)} avaliacao={avaliacao} />
+      <PainelExportar
+        visivel={exportando}
+        aoFechar={() => setExportando(false)}
+        titulo={`Notas ${avaliacao.titulo}`}
+        subtitulo={turma?.nome}
+        gerarTabelas={() => {
+          const [tabela] = montarTabelas(['notas'], dados, { turmaIds: [avaliacao.turmaId] });
+          return [{ ...tabela, linhas: tabela.linhas.filter((r) => idsIguais(r.avaliacaoId, avaliacao.id)) }];
+        }}
+      />
+    </Tela>
   );
 }
 
 const e = StyleSheet.create({
-  cabecalhoTabela: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 8 },
-  thTexto: { fontSize: 11, fontWeight: '800', color: Cores.textoClaro, textTransform: 'uppercase' },
-  colNome: { flex: 1, marginLeft: 12 },
-  colFaltas: { width: 50, textAlign: 'center' },
-  colNota: { width: 46, alignItems: 'center', textAlign: 'center' },
-  colMencao: { width: 56, alignItems: 'center' },
-  linha: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: Cores.fundo, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12,
-    borderWidth: 1, borderColor: Cores.bordaSuave, ...sombra(2),
-  },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: Cores.primaria, justifyContent: 'center', alignItems: 'center' },
-  avatarTexto: { color: Cores.branco, fontWeight: '800', fontSize: 13 },
-  nomeTexto: { fontSize: 14, fontWeight: '700', color: Cores.texto },
-  matriculaTexto: { fontSize: 11, color: Cores.textoClaro, marginTop: 1 },
-  faltasTexto: { fontSize: 15, fontWeight: '700', color: Cores.texto },
-  notaTexto: { fontSize: 16, fontWeight: '800' },
-  dica: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18,
-    backgroundColor: Cores.fundoCartao, borderRadius: 12, padding: 14,
-  },
-  dicaTexto: { flex: 1, fontSize: 12, color: Cores.textoClaro },
-  vazio: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  vazioTexto: { color: Cores.textoClaro, marginTop: 10, fontSize: 14, textAlign: 'center' },
+  info: { flexDirection: 'row', alignItems: 'center', gap: Espaco.md, paddingVertical: Espaco.md },
+  infoTexto: { flex: 1, fontSize: 13, color: Cores.textoClaro, lineHeight: 19 },
+  forte: { fontWeight: '800', color: Cores.texto },
+  descricao: { fontSize: 14, color: Cores.textoClaro, lineHeight: 20, paddingHorizontal: Espaco.xs },
+  direita: { flexDirection: 'row', alignItems: 'center', gap: Espaco.sm },
+  nota: { fontSize: 18, fontWeight: '800' },
+  pendente: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: Raio.total, backgroundColor: comAlfa(Cores.alerta, 0.14) },
+  pendenteTexto: { fontSize: 12, fontWeight: '800', color: Cores.alerta },
 });

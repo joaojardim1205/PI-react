@@ -11,12 +11,13 @@ const PORTA = Number(process.env.PORTA || 3333);
 
 app.use(cors({ origin: process.env.CORS_ORIGEM || '*' }));
 app.use(express.json({ limit: '2mb' }));
-app.use(express.urlencoded({ extended: true }));
 
-app.use((req, _res, proximo) => {
-  console.log(`${new Date().toISOString()} ${req.method} ${req.originalUrl}`);
-  proximo();
-});
+if (process.env.NODE_ENV !== 'test') {
+  app.use((req, _res, proximo) => {
+    console.log(`${new Date().toISOString()} ${req.method} ${req.originalUrl}`);
+    proximo();
+  });
+}
 
 app.get('/health', (req, res) => res.json({ sucesso: true, status: 'ok' }));
 
@@ -45,6 +46,7 @@ async function iniciar() {
   });
 }
 
-iniciar();
+// So sobe o servidor quando executado direto (os testes importam o app).
+if (require.main === module) iniciar();
 
 module.exports = app;

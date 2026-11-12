@@ -1,84 +1,57 @@
 import React from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import {
+  Modal, View, Text, StyleSheet, Pressable,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Cores, sombra } from '../estilos/tema';
+import {
+  Cores, Espaco, Raio, comAlfa,
+} from '../estilos/tema';
+import Botao from './Botao';
 
-/**
- * Popup de confirmação no estilo roxo do protótipo (Figma).
- * Ex.: "Quer mesmo sair sem salvar?", "Quer mesmo excluir?", "Quer mesmo arquivar?"
- */
+// Diálogo de confirmação. `perigo` deixa o botão de confirmar vermelho (ações destrutivas).
 export default function PopupConfirmacao({
   visivel,
+  titulo = 'Tem certeza?',
   mensagem,
-  textoConfirmar = 'Sim',
-  textoCancelar = 'Não',
+  textoConfirmar = 'Confirmar',
+  textoCancelar = 'Cancelar',
+  perigo = false,
   aoConfirmar,
   aoCancelar,
 }) {
+  const cor = perigo ? Cores.perigo : Cores.primaria;
   return (
-    <Modal visible={visivel} transparent animationType="fade" onRequestClose={aoCancelar}>
-      <View style={e.fundo}>
-        <View style={e.caixa}>
-          <TouchableOpacity
-            style={e.fechar}
-            onPress={aoCancelar}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Ionicons name="close" size={18} color={Cores.branco} />
-          </TouchableOpacity>
-
-          <Text style={e.mensagem}>{mensagem}</Text>
-
-          <View style={e.linhaBotoes}>
-            <TouchableOpacity style={[e.botao, e.botaoConfirmar]} onPress={aoConfirmar} activeOpacity={0.8}>
-              <Text style={e.textoBotao}>{textoConfirmar}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[e.botao, e.botaoCancelar]} onPress={aoCancelar} activeOpacity={0.8}>
-              <Text style={e.textoBotao}>{textoCancelar}</Text>
-            </TouchableOpacity>
+    <Modal visible={visivel} transparent animationType="fade" onRequestClose={aoCancelar} statusBarTranslucent>
+      <Pressable style={e.fundo} onPress={aoCancelar}>
+        <Pressable style={e.caixa} onPress={() => {}}>
+          <View style={[e.icone, { backgroundColor: comAlfa(cor, 0.12) }]}>
+            <Ionicons name={perigo ? 'trash-outline' : 'help-circle-outline'} size={28} color={cor} />
           </View>
-        </View>
-      </View>
+          <Text style={e.titulo}>{titulo}</Text>
+          {mensagem ? <Text style={e.mensagem}>{mensagem}</Text> : null}
+          <View style={e.botoes}>
+            <Botao titulo={textoCancelar} variante="secundario" cor={Cores.textoClaro} aoPressionar={aoCancelar} style={e.botao} />
+            <Botao titulo={textoConfirmar} variante={perigo ? 'perigo' : 'primario'} aoPressionar={aoConfirmar} style={e.botao} />
+          </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 }
 
 const e = StyleSheet.create({
   fundo: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
+    flex: 1, backgroundColor: Cores.sobreposicao, justifyContent: 'center', alignItems: 'center', padding: Espaco.xl,
   },
   caixa: {
-    width: '100%',
-    maxWidth: 300,
-    backgroundColor: Cores.roxo,
-    borderRadius: 16,
-    paddingVertical: 28,
-    paddingHorizontal: 22,
-    alignItems: 'center',
-    ...sombra(8),
+    width: '100%', maxWidth: 380, backgroundColor: Cores.superficie,
+    borderRadius: Raio.xl, padding: Espaco.xl, alignItems: 'center',
   },
-  fechar: { position: 'absolute', top: 10, right: 10 },
-  mensagem: {
-    color: Cores.branco,
-    fontSize: 16,
-    fontWeight: '700',
-    textAlign: 'center',
-    marginBottom: 22,
-    lineHeight: 22,
+  icone: {
+    width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: Espaco.md,
   },
-  linhaBotoes: { flexDirection: 'row', gap: 12 },
-  botao: {
-    paddingVertical: 9,
-    paddingHorizontal: 26,
-    borderRadius: 8,
-    minWidth: 80,
-    alignItems: 'center',
-  },
-  botaoConfirmar: { backgroundColor: Cores.roxoEscuro },
-  botaoCancelar: { backgroundColor: 'rgba(255,255,255,0.25)' },
-  textoBotao: { color: Cores.branco, fontWeight: '700', fontSize: 14 },
+  titulo: { fontSize: 18, fontWeight: '800', color: Cores.texto, textAlign: 'center' },
+  mensagem: { fontSize: 15, color: Cores.textoClaro, textAlign: 'center', marginTop: Espaco.sm, lineHeight: 21 },
+  botoes: { flexDirection: 'row', gap: Espaco.md, marginTop: Espaco.xl, alignSelf: 'stretch' },
+  botao: { flex: 1, paddingHorizontal: Espaco.sm },
 });

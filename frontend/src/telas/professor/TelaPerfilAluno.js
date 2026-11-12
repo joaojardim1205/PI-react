@@ -1,67 +1,62 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  View, Text, StyleSheet, Linking,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Cores, sombra } from '../../estilos/tema';
+import { Cores, Espaco, Raio, comAlfa } from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
 import { useAutenticacao } from '../../contextos/ContextoAutenticacao';
 import { useToast } from '../../contextos/ContextoToast';
 import { api } from '../../servicos/api';
-import { ResultadoAvaliacao } from '../../modelos/Avaliacao';
-import LayoutApp from '../../componentes/LayoutApp';
-import Avatar, { iniciaisDe } from '../../componentes/Avatar';
+import { formatarData, formatarDataCurta } from '../../util/datas';
+import {
+  calcularBoletim, corDaNota, formatarNota, mencaoDoResultado, notaDoResultado, TRIMESTRES,
+} from '../../util/desempenho';
+import Tela from '../../componentes/Tela';
+import Cartao, { Secao } from '../../componentes/Cartao';
+import Avatar from '../../componentes/Avatar';
+import Botao from '../../componentes/Botao';
+import Campo from '../../componentes/Campo';
 import LinhaLista from '../../componentes/LinhaLista';
-import EntradaAnimada from '../../componentes/EntradaAnimada';
 import EstadoVazio from '../../componentes/EstadoVazio';
 import MencaoBadge from '../../componentes/MencaoBadge';
-import Campo from '../../componentes/Campo';
-import Botao from '../../componentes/Botao';
 import PopupConfirmacao from '../../componentes/PopupConfirmacao';
 import { SeletorOpcao } from '../../componentes/Seletores';
+import { idsIguais } from '../../util/ids';
 
 const CATEGORIAS = [
-  { valor: 'geral', rotulo: 'Geral', icone: 'chatbubble-outline' },
-  { valor: 'elogio', rotulo: 'Elogio', icone: 'thumbs-up-outline' },
-  { valor: 'atencao', rotulo: 'Atenção', icone: 'alert-circle-outline' },
+  { valor: 'geral', rotulo: 'Geral', icone: 'chatbubble-outline', cor: Cores.azul },
+  { valor: 'elogio', rotulo: 'Elogio', icone: 'thumbs-up-outline', cor: Cores.sucesso },
+  { valor: 'atencao', rotulo: 'Atenção', icone: 'alert-circle-outline', cor: Cores.alerta },
 ];
-const COR_CATEGORIA = { geral: Cores.azul, elogio: Cores.verde, atencao: Cores.coral };
+const soDigitos = (texto) => String(texto || '').replace(/\D/g, '');
 
-function formatarData(iso) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('pt-BR');
-}
-
-/**
- * Perfil detalhado do aluno: dados + avaliações/menções + feedbacks do professor.
- */
 export default function TelaPerfilAluno() {
   const router = useRouter();
   const { alunoId } = useLocalSearchParams();
-  const {
-    buscarAlunoPorId, buscarTurmaPorId, buscarInstituicaoPorId, professores,
-    resultados, buscarAvaliacaoPorId, buscarTipoPorId, buscarMencaoPorCodigo, recarregarDados,
-  } = useDados();
   const { usuario } = useAutenticacao();
   const { mostrarToast } = useToast();
-
-  const aluno = buscarAlunoPorId(alunoId);
+  const {
+    buscarAlunoPorId, buscarTurmaPorId, buscarAvaliacoesPorTurma, buscarFrequenciasPorTurma,
+    resultados, mencoes, professores,
+  } = useDados();
 
   const [feedbacks, setFeedbacks] = useState([]);
   const [carregandoFeedbacks, setCarregandoFeedbacks] = useState(true);
   const [texto, setTexto] = useState('');
   const [categoria, setCategoria] = useState('geral');
   const [enviando, setEnviando] = useState(false);
-  const [erroFeedback, setErroFeedback] = useState('');
-  const [paraExcluir, setParaExcluir] = useState(null);
+  const [excluir, setExcluir] = useState(null);
+
+  const aluno = buscarAlunoPorId(alunoId);
+  const turma = aluno ? buscarTurmaPorId(aluno.turmaId) : null;
+  const avaliacoes = useMemo(() => (turma ? buscarAvaliacoesPorTurma(turma.id) : []), [turma, buscarAvaliacoesPorTurma]);
+  const frequencias = useMemo(() => (turma ? buscarFrequenciasPorTurma(turma.id) : []), [turma, buscarFrequenciasPorTurma]);
 
   const carregarFeedbacks = useCallback(async () => {
-    if (!alunoId) return;
-    setCarregandoFeedbacks(true);
     try {
-      const lista = await api.get(`/feedbacks?aluno_id=${alunoId}`);
-      setFeedbacks(lista || []);
+      setFeedbacks(await api.get(`/feedbacks?aluno_id=${alunoId}`));
     } catch (erro) {
       mostrarToast(erro.message || 'Não foi possível carregar os feedbacks.', 'erro');
     } finally {
@@ -71,218 +66,182 @@ export default function TelaPerfilAluno() {
 
   useEffect(() => { carregarFeedbacks(); }, [carregarFeedbacks]);
 
-  const atualizarTudo = useCallback(async () => {
-    await Promise.all([recarregarDados(), carregarFeedbacks()]);
-  }, [recarregarDados, carregarFeedbacks]);
+  const desempenho = useMemo(() => {
+    if (!aluno) return null;
+    const base = { alunos: [aluno], avaliacoes, resultados, frequencias };
+    return {
+      anual: calcularBoletim(base)[0],
+      porTrimestre: TRIMESTRES.map((t) => ({ trimestre: t, ...calcularBoletim({ ...base, trimestre: t })[0] })),
+    };
+  }, [aluno, avaliacoes, resultados, frequencias]);
 
   if (!aluno) {
-    return (
-      <LayoutApp titulo="Aluno" podeVoltar>
-        <EstadoVazio icone="alert-circle-outline" titulo="Aluno não encontrado" />
-      </LayoutApp>
-    );
+    return <Tela titulo="Aluno" podeVoltar><EstadoVazio icone="alert-circle-outline" titulo="Aluno não encontrado" /></Tela>;
   }
 
-  const turma = buscarTurmaPorId(aluno.turmaId);
-  const inst = turma && buscarInstituicaoPorId(turma.instituicaoId);
-  const meus = resultados.filter(r => r.alunoId === alunoId);
-
-  const notas = meus.map(r => new ResultadoAvaliacao(r).obterNota10());
-  const media = notas.length ? (notas.reduce((a, b) => a + b, 0) / notas.length) : null;
-
-  const nomeAutor = (professorId) => {
-    if (String(professorId) === String(usuario?.id)) return 'Você';
-    return professores.find((p) => String(p.id) === String(professorId))?.nome || 'Professor(a)';
-  };
+  const historico = avaliacoes
+    .map((avaliacao) => ({ avaliacao, resultado: resultados.find((r) => idsIguais(r.avaliacaoId, avaliacao.id) && idsIguais(r.alunoId, aluno.id)) }))
+    .filter((h) => h.resultado)
+    .sort((a, b) => String(b.avaliacao.data).localeCompare(String(a.avaliacao.data)));
+  const faltasRecentes = frequencias
+    .filter((f) => idsIguais(f.alunoId, aluno.id) && !f.presente)
+    .sort((a, b) => b.data.localeCompare(a.data));
+  const telefone = soDigitos(aluno.responsavelContato);
 
   const enviarFeedback = async () => {
-    if (!texto.trim()) { setErroFeedback('Escreva o feedback antes de enviar.'); return; }
+    if (!texto.trim()) return;
     setEnviando(true);
     try {
-      setErroFeedback('');
       const criado = await api.post('/feedbacks', {
-        aluno_id: alunoId,
-        professor_id: usuario?.id,
-        texto: texto.trim(),
-        categoria,
+        aluno_id: aluno.id, professor_id: usuario.id, texto: texto.trim(), categoria, auto_gerado: 0,
       });
       setFeedbacks((lista) => [criado, ...lista]);
       setTexto('');
-      setCategoria('geral');
-      mostrarToast('Feedback adicionado.');
+      mostrarToast('Feedback registrado.');
     } catch (erro) {
-      setErroFeedback(erro.message || 'Não foi possível salvar o feedback.');
+      mostrarToast(erro.message || 'Não foi possível salvar.', 'erro');
     } finally {
       setEnviando(false);
     }
   };
 
-  const confirmarExcluirFeedback = async () => {
-    try {
-      await api.del(`/feedbacks/${paraExcluir}`);
-      setFeedbacks((lista) => lista.filter((item) => item.id !== paraExcluir));
-      mostrarToast('Feedback removido.');
-      setParaExcluir(null);
-    } catch (erro) {
-      mostrarToast(erro.message || 'Não foi possível remover o feedback.', 'erro');
-      setParaExcluir(null);
-    }
-  };
+  const abrir = (url) => Linking.openURL(url).catch(() => mostrarToast('Nenhum app disponível para isso.', 'erro'));
 
   return (
-    <LayoutApp titulo={aluno.nome} subtitulo={`${turma?.nome || ''} · ${inst?.nome || ''}`} podeVoltar aoAtualizar={atualizarTudo}>
-      {/* Cartão de perfil */}
-      <View style={e.cabecalho}>
-        <Avatar iniciais={iniciaisDe(aluno.nome)} tamanho={72} cor={Cores.verde} />
-        <Text style={e.nome}>{aluno.nome}</Text>
-        <View style={e.linhaInfo}>
-          <View style={e.infoBloco}>
-            <Text style={e.infoRotulo}>Matrícula</Text>
-            <Text style={e.infoValor}>{aluno.matricula}</Text>
+    <Tela titulo={aluno.nome} subtitulo={`${turma?.nome || 'Sem turma'} · Matrícula ${aluno.matricula}`} podeVoltar>
+      <Cartao style={e.topo}>
+        <Avatar nome={aluno.nome} tamanho={60} cor={corDaNota(desempenho.anual.media, Cores)} />
+        <View style={{ flex: 1, gap: 2 }}>
+          {aluno.dataNascimento ? <Text style={e.info}>Nascimento: {formatarData(aluno.dataNascimento)}</Text> : null}
+          {aluno.email ? <Text style={e.info}>{aluno.email}</Text> : null}
+          {aluno.responsavelNome ? <Text style={e.info}>Responsável: <Text style={e.forte}>{aluno.responsavelNome}</Text></Text> : null}
+          {aluno.responsavelContato ? <Text style={e.info}>{aluno.responsavelContato}</Text> : null}
+        </View>
+      </Cartao>
+      {telefone.length >= 10 ? (
+        <View style={e.contatos}>
+          <Botao compacto variante="secundario" icone="call-outline" titulo="Ligar" aoPressionar={() => abrir(`tel:${telefone}`)} style={{ flex: 1 }} />
+          <Botao compacto variante="secundario" icone="logo-whatsapp" titulo="WhatsApp" cor={Cores.verde} aoPressionar={() => abrir(`https://wa.me/55${telefone}`)} style={{ flex: 1 }} />
+          {aluno.email ? <Botao compacto variante="secundario" icone="mail-outline" titulo="E-mail" cor={Cores.azul} aoPressionar={() => abrir(`mailto:${aluno.email}`)} style={{ flex: 1 }} /> : null}
+        </View>
+      ) : null}
+
+      <Secao titulo="Desempenho" acao={turma ? 'Boletim da turma' : null} aoPressionarAcao={() => router.navigate(`/professor/boletim/${turma.id}`)} />
+      <View style={e.trimestres}>
+        {desempenho.porTrimestre.map((t) => (
+          <View key={t.trimestre} style={[e.trimestre, { backgroundColor: comAlfa(corDaNota(t.media, Cores), 0.1) }]}>
+            <Text style={e.trimestreRotulo}>{t.trimestre}º tri</Text>
+            <Text style={[e.trimestreValor, { color: corDaNota(t.media, Cores) }]}>{formatarNota(t.media)}</Text>
           </View>
-          <View style={e.divisor} />
-          <View style={e.infoBloco}>
-            <Text style={e.infoRotulo}>Avaliações</Text>
-            <Text style={e.infoValor}>{meus.length}</Text>
-          </View>
-          <View style={e.divisor} />
-          <View style={e.infoBloco}>
-            <Text style={e.infoRotulo}>Média</Text>
-            <Text style={[e.infoValor, { color: media == null ? Cores.textoClaro : media >= 6 ? Cores.verde : Cores.coral }]}>
-              {media == null ? '—' : media.toFixed(1)}
-            </Text>
-          </View>
+        ))}
+        <View style={[e.trimestre, e.anual]}>
+          <Text style={[e.trimestreRotulo, { color: Cores.branco }]}>Ano</Text>
+          <Text style={[e.trimestreValor, { color: Cores.branco }]}>{formatarNota(desempenho.anual.media)}</Text>
         </View>
       </View>
-
-      <Text style={e.secao}>Desempenho nas avaliações</Text>
-      {meus.length === 0 ? (
-        <View style={e.cartaoVazio}>
-          <Text style={e.vazioTexto}>Este aluno ainda não possui resultados registrados.</Text>
+      <Cartao style={e.frequencia}>
+        <Ionicons name="checkmark-done-outline" size={22} color={Cores.verde} />
+        <View style={{ flex: 1 }}>
+          <Text style={e.forte}>
+            {desempenho.anual.percentual === null ? 'Sem chamada registrada' : `${desempenho.anual.percentual}% de presença`}
+          </Text>
+          <Text style={e.info}>
+            {desempenho.anual.aulas} aula(s) · {desempenho.anual.faltas} falta(s)
+            {faltasRecentes.length ? ` · última em ${formatarDataCurta(faltasRecentes[0].data)}` : ''}
+          </Text>
         </View>
-      ) : (
-        <View style={{ gap: 10 }}>
-          {meus.map((r, i) => {
-            const aval = buscarAvaliacaoPorId(r.avaliacaoId);
-            const tipo = aval && buscarTipoPorId(aval.tipo);
-            const res = new ResultadoAvaliacao(r);
-            const nota = res.obterNota10();
-            const cod = res.obterMencao();
-            const def = buscarMencaoPorCodigo(cod);
-            return (
-              <EntradaAnimada key={r.id} indice={i}>
-                <LinhaLista
-                  iconeAvatar={tipo?.icone || 'document-text-outline'}
-                  corAvatar={tipo?.cor || Cores.azul}
-                  titulo={aval?.titulo || 'Avaliação'}
-                  subtitulo={`${tipo?.nome || ''} · ${aval?.data || ''}`}
-                  aoPressionar={() => router.navigate(`/professor/resultado-aluno/${r.avaliacaoId}/${alunoId}`)}
-                  direita={
-                    <View style={e.direita}>
-                      <MencaoBadge codigo={cod} cor={def?.cor || Cores.roxo} tamanho="pequeno" />
-                      <View style={[e.pilula, { backgroundColor: nota >= 6 ? Cores.verde : Cores.coral }]}>
-                        <Text style={e.pilulaTexto}>{nota.toFixed(1)}</Text>
-                      </View>
-                    </View>
-                  }
-                />
-              </EntradaAnimada>
-            );
-          })}
-        </View>
-      )}
+      </Cartao>
 
-      {/* FEEDBACKS */}
-      <Text style={[e.secao, { marginTop: 24 }]}>💬 Feedbacks ({feedbacks.length})</Text>
-
-      <View style={e.cartaoNovoFeedback}>
-        <Campo
-          valor={texto}
-          aoMudar={setTexto}
-          multiline
-          placeholder="Escreva um comentário sobre o desenvolvimento do aluno..."
-        />
-        <SeletorOpcao opcoes={CATEGORIAS} valor={categoria} aoSelecionar={setCategoria} cor={COR_CATEGORIA[categoria]} />
-        {erroFeedback ? <Text style={e.erro}>{erroFeedback}</Text> : null}
-        <Botao
-          titulo="Adicionar feedback"
-          icone="send-outline"
-          aoPressionar={enviarFeedback}
-          carregando={enviando}
-          cor={COR_CATEGORIA[categoria]}
-          style={{ marginTop: 4 }}
-        />
-      </View>
-
-      {!carregandoFeedbacks && feedbacks.length === 0 ? (
-        <View style={e.cartaoVazio}>
-          <Text style={e.vazioTexto}>Nenhum feedback registrado ainda.</Text>
-        </View>
-      ) : (
-        <View style={{ gap: 10, marginTop: 12 }}>
-          {feedbacks.map((fb, i) => (
-            <EntradaAnimada key={fb.id} indice={i}>
-              <View style={e.cartaoFeedback}>
-                <View style={e.feedbackTopo}>
-                  <View style={[e.tagCategoria, { backgroundColor: (COR_CATEGORIA[fb.categoria] || Cores.azul) + '22' }]}>
-                    <Text style={[e.tagCategoriaTexto, { color: COR_CATEGORIA[fb.categoria] || Cores.azul }]}>
-                      {CATEGORIAS.find((c) => c.valor === fb.categoria)?.rotulo || 'Geral'}
-                    </Text>
-                  </View>
-                  <Ionicons
-                    name="trash-outline" size={18} color={Cores.coral}
-                    onPress={() => setParaExcluir(fb.id)} style={{ paddingHorizontal: 4 }}
-                  />
-                </View>
-                <Text style={e.feedbackTexto}>{fb.texto}</Text>
-                <Text style={e.feedbackRodape}>{nomeAutor(fb.professor_id)} · {formatarData(fb.created_at)}</Text>
+      <Secao titulo="Notas" />
+      {historico.length === 0 ? (
+        <EstadoVazio icone="document-text-outline" titulo="Nenhuma nota lançada" />
+      ) : historico.map(({ avaliacao, resultado }) => {
+        const nota = notaDoResultado(resultado);
+        const codigo = mencaoDoResultado(resultado, mencoes);
+        return (
+          <LinhaLista
+            key={avaliacao.id}
+            semAvatar
+            titulo={avaliacao.titulo}
+            subtitulo={resultado.observacao || formatarDataCurta(avaliacao.data)}
+            detalhe={`${formatarDataCurta(avaliacao.data)} · ${avaliacao.trimestre}º tri`}
+            direita={(
+              <View style={e.notaDireita}>
+                {avaliacao.modo !== 'qualitativo' ? <Text style={[e.nota, { color: corDaNota(nota, Cores) }]}>{formatarNota(nota)}</Text> : null}
+                {avaliacao.modo !== 'quantitativo' ? <MencaoBadge codigo={codigo} cor={mencoes.find((m) => m.codigo === codigo)?.cor} /> : null}
               </View>
-            </EntradaAnimada>
-          ))}
-        </View>
-      )}
+            )}
+            aoPressionar={() => router.navigate(`/professor/resultado-aluno/${avaliacao.id}/${aluno.id}`)}
+          />
+        );
+      })}
+
+      <Secao titulo="Feedbacks e ocorrências" />
+      <Cartao>
+        <SeletorOpcao
+          opcoes={CATEGORIAS}
+          valor={categoria}
+          aoSelecionar={setCategoria}
+          cor={CATEGORIAS.find((c) => c.valor === categoria)?.cor}
+        />
+        <Campo valor={texto} aoMudar={setTexto} placeholder="Escreva um feedback para o aluno ou registre uma ocorrência" multiline />
+        <Botao titulo="Registrar" icone="send-outline" carregando={enviando} desabilitado={!texto.trim()} aoPressionar={enviarFeedback} />
+      </Cartao>
+      {carregandoFeedbacks ? <Text style={e.info}>Carregando…</Text> : feedbacks.map((fb) => {
+        const cat = CATEGORIAS.find((c) => c.valor === fb.categoria) || CATEGORIAS[0];
+        const autor = professores.find((p) => idsIguais(p.id, fb.professor_id))?.nome || (idsIguais(fb.professor_id, usuario.id) ? 'Você' : 'Equipe');
+        return (
+          <Cartao key={fb.id} aoSegurar={idsIguais(fb.professor_id, usuario.id) ? () => setExcluir(fb) : undefined}>
+            <View style={e.feedbackTopo}>
+              <View style={[e.categoria, { backgroundColor: comAlfa(cat.cor, 0.12) }]}>
+                <Ionicons name={cat.icone} size={13} color={cat.cor} />
+                <Text style={[e.categoriaTexto, { color: cat.cor }]}>{cat.rotulo}</Text>
+              </View>
+              <Text style={e.feedbackMeta}>{autor} · {formatarData(fb.created_at)}</Text>
+            </View>
+            <Text style={e.feedbackTexto}>{fb.texto}</Text>
+          </Cartao>
+        );
+      })}
 
       <PopupConfirmacao
-        visivel={!!paraExcluir}
-        mensagem="Quer mesmo excluir este feedback?"
-        aoConfirmar={confirmarExcluirFeedback}
-        aoCancelar={() => setParaExcluir(null)}
+        visivel={Boolean(excluir)}
+        titulo="Excluir feedback?"
+        mensagem={excluir?.texto}
+        textoConfirmar="Excluir"
+        perigo
+        aoCancelar={() => setExcluir(null)}
+        aoConfirmar={async () => {
+          try {
+            await api.del(`/feedbacks/${excluir.id}`);
+            setFeedbacks((lista) => lista.filter((f) => f.id !== excluir.id));
+            mostrarToast('Feedback excluído.');
+          } catch (erro) {
+            mostrarToast(erro.message, 'erro');
+          }
+          setExcluir(null);
+        }}
       />
-    </LayoutApp>
+    </Tela>
   );
 }
 
 const e = StyleSheet.create({
-  cabecalho: {
-    backgroundColor: Cores.fundo, borderRadius: 18, padding: 22, alignItems: 'center',
-    borderWidth: 1, borderColor: Cores.bordaSuave, ...sombra(3), marginBottom: 20,
-  },
-  nome: { fontSize: 20, fontWeight: '900', color: Cores.texto, marginTop: 12 },
-  linhaInfo: { flexDirection: 'row', alignItems: 'center', marginTop: 16, alignSelf: 'stretch', justifyContent: 'space-around' },
-  infoBloco: { alignItems: 'center', flex: 1 },
-  divisor: { width: 1, height: 32, backgroundColor: Cores.bordaSuave },
-  infoRotulo: { fontSize: 11, color: Cores.textoClaro, fontWeight: '700', textTransform: 'uppercase' },
-  infoValor: { fontSize: 18, fontWeight: '900', color: Cores.texto, marginTop: 2 },
-  secao: { fontSize: 15, fontWeight: '800', color: Cores.primaria, marginBottom: 12 },
-  cartaoVazio: {
-    backgroundColor: Cores.fundo, borderRadius: 14, padding: 22, alignItems: 'center',
-    borderWidth: 1, borderColor: Cores.bordaSuave,
-  },
-  direita: { flexDirection: 'row', alignItems: 'center', gap: 6, marginRight: 4 },
-  pilula: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  pilulaTexto: { color: Cores.branco, fontWeight: '800', fontSize: 13 },
-  cartaoNovoFeedback: {
-    backgroundColor: Cores.fundo, borderRadius: 14, padding: 14, marginBottom: 4,
-    borderWidth: 1, borderColor: Cores.bordaSuave, ...sombra(2),
-  },
-  erro: { color: Cores.coral, fontSize: 12, marginTop: 2, marginBottom: 4 },
-  cartaoFeedback: {
-    backgroundColor: Cores.fundo, borderRadius: 14, padding: 14,
-    borderWidth: 1, borderColor: Cores.bordaSuave,
-  },
-  feedbackTopo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  tagCategoria: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  tagCategoriaTexto: { fontSize: 11, fontWeight: '800' },
-  feedbackTexto: { fontSize: 14, color: Cores.texto, marginTop: 8, lineHeight: 19 },
-  feedbackRodape: { fontSize: 11, color: Cores.textoClaro, marginTop: 8, fontWeight: '600' },
+  topo: { flexDirection: 'row', alignItems: 'center', gap: Espaco.lg },
+  info: { fontSize: 13, color: Cores.textoClaro },
+  forte: { fontWeight: '700', color: Cores.texto, fontSize: 14 },
+  contatos: { flexDirection: 'row', gap: Espaco.sm },
+  trimestres: { flexDirection: 'row', gap: Espaco.sm },
+  trimestre: { flex: 1, borderRadius: Raio.md, paddingVertical: Espaco.md, alignItems: 'center' },
+  anual: { backgroundColor: Cores.primaria },
+  trimestreRotulo: { fontSize: 12, fontWeight: '700', color: Cores.textoClaro },
+  trimestreValor: { fontSize: 20, fontWeight: '900', marginTop: 2 },
+  frequencia: { flexDirection: 'row', alignItems: 'center', gap: Espaco.md },
+  notaDireita: { flexDirection: 'row', alignItems: 'center', gap: Espaco.sm },
+  nota: { fontSize: 18, fontWeight: '800' },
+  feedbackTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Espaco.sm },
+  categoria: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: Raio.total },
+  categoriaTexto: { fontSize: 12, fontWeight: '800' },
+  feedbackMeta: { fontSize: 12, color: Cores.textoFraco },
+  feedbackTexto: { fontSize: 15, color: Cores.texto, lineHeight: 21 },
 });

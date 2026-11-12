@@ -1,86 +1,67 @@
-import React, { useRef } from 'react';
-import { Animated, Pressable, Text, View, StyleSheet, ActivityIndicator } from 'react-native';
+import React from 'react';
+import {
+  Pressable, Text, View, StyleSheet, ActivityIndicator,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Cores, sombra } from '../estilos/tema';
+import { Cores, Espaco, Raio, comAlfa } from '../estilos/tema';
 
 /**
- * Botão reutilizável com micro-animação de toque.
- * variante: 'primario' | 'contorno' | 'perigo' | 'sucesso'
+ * Botão padrão. variante: 'primario' | 'secundario' | 'perigo' | 'fantasma'.
+ * `cor` troca a cor principal (ex.: cor do papel do usuário).
  */
 export default function Botao({
   titulo,
   aoPressionar,
   variante = 'primario',
   icone,
-  cor,            // sobrescreve a cor do botão primário
-  style,
-  textoStyle,
+  cor = Cores.primaria,
   desabilitado = false,
   carregando = false,
+  compacto = false,
+  style,
 }) {
-  const anim = useRef(new Animated.Value(1)).current;
-  const animar = (para) =>
-    Animated.spring(anim, { toValue: para, useNativeDriver: true, speed: 50, bounciness: 4 }).start();
-
   const bloqueado = desabilitado || carregando;
-
-  const corFundo =
-    variante === 'primario' ? (cor || Cores.primaria) :
-    variante === 'sucesso'  ? Cores.verde :
-    'transparent';
-
-  const corBorda =
-    variante === 'primario' ? (cor || Cores.primaria) :
-    variante === 'sucesso'  ? Cores.verde :
-    variante === 'perigo'   ? Cores.perigo :
-    Cores.borda;
-
-  const corTexto =
-    variante === 'primario' || variante === 'sucesso' ? Cores.branco :
-    variante === 'perigo'   ? Cores.perigo :
-    Cores.texto;
-
-  const ehSolido = variante === 'primario' || variante === 'sucesso';
+  const principal = variante === 'perigo' ? Cores.perigo : cor;
+  const solido = variante === 'primario' || variante === 'perigo';
+  const fundo = solido ? principal : variante === 'secundario' ? comAlfa(principal, 0.1) : 'transparent';
+  const corTexto = solido ? Cores.branco : principal;
 
   return (
     <Pressable
       onPress={bloqueado ? undefined : aoPressionar}
-      onPressIn={() => !bloqueado && animar(0.95)}
-      onPressOut={() => !bloqueado && animar(1)}
       disabled={bloqueado}
-      style={style}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: bloqueado, busy: carregando }}
+      style={({ pressed }) => [
+        e.base,
+        compacto && e.compacto,
+        { backgroundColor: fundo },
+        bloqueado && e.bloqueado,
+        pressed && e.pressionado,
+        style,
+      ]}
     >
-      <Animated.View
-        style={[
-          e.base,
-          { backgroundColor: corFundo, borderColor: corBorda },
-          ehSolido && sombra(3),
-          bloqueado && { opacity: 0.5 },
-          { transform: [{ scale: anim }] },
-        ]}
-      >
-        {carregando ? (
-          <ActivityIndicator size="small" color={corTexto} />
-        ) : (
-          <View style={e.conteudo}>
-            {icone ? <Ionicons name={icone} size={17} color={corTexto} style={{ marginRight: 7 }} /> : null}
-            <Text style={[e.texto, { color: corTexto }, textoStyle]}>{titulo}</Text>
-          </View>
-        )}
-      </Animated.View>
+      {carregando ? (
+        <ActivityIndicator size="small" color={corTexto} />
+      ) : (
+        <View style={e.conteudo}>
+          {icone ? <Ionicons name={icone} size={compacto ? 16 : 19} color={corTexto} /> : null}
+          {titulo ? <Text style={[e.texto, compacto && e.textoCompacto, { color: corTexto }]}>{titulo}</Text> : null}
+        </View>
+      )}
     </Pressable>
   );
 }
 
 const e = StyleSheet.create({
   base: {
-    paddingVertical: 13,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
+    minHeight: 50, paddingHorizontal: Espaco.xl, borderRadius: Raio.md,
+    alignItems: 'center', justifyContent: 'center',
   },
-  conteudo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  texto: { fontSize: 14, fontWeight: '700', textAlign: 'center' },
+  compacto: { minHeight: 38, paddingHorizontal: Espaco.md, borderRadius: Raio.sm },
+  conteudo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Espaco.sm },
+  texto: { fontSize: 16, fontWeight: '700' },
+  textoCompacto: { fontSize: 14 },
+  bloqueado: { opacity: 0.45 },
+  pressionado: { opacity: 0.8 },
 });

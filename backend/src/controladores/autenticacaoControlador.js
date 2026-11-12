@@ -23,12 +23,12 @@ const login = assincrono(async (req, res) => {
 
   const [linhas] = await pool.query(
     'SELECT * FROM users WHERE email = ? AND ativo = 1 LIMIT 1',
-    [email]
+    [String(email).trim().toLowerCase()]
   );
   const usuario = linhas[0];
   if (!usuario) return erro(res, 'Credenciais invalidas.', 401);
 
-  const confere = await bcrypt.compare(senha, usuario.senha_hash);
+  const confere = await bcrypt.compare(String(senha), usuario.senha_hash);
   if (!confere) return erro(res, 'Credenciais invalidas.', 401);
 
   await pool.query('UPDATE users SET ultimo_login = NOW() WHERE id = ?', [usuario.id]);
@@ -48,4 +48,19 @@ const eu = assincrono(async (req, res) => {
   return ok(res, linhas[0]);
 });
 
-module.exports = { login, eu };
+// Qualquer usuario logado troca a propria senha, confirmando a atual.
+const alterarSenha = assincrono(async (req, res) => {
+  const senhaAtual = String(req.body.senha_atual || '');
+  const novaSenha = String(req.body.nova_senha || '');
+  if (!senhaAtual || !novaSenha) return erro(res, 'Informe a senha atual e a nova senha.', 400);
+  if (novaSenha.length < 6) return erro(res, 'A nova senha deve ter pelo menos 6 caracteres.', 400);
+
+  const [linhas] = await pool.query('SELECT senha_hash FROM users WHERE id = ? AND ativo = 1', [req.usuario.id]);
+  if (!linhas[0]) return erro(res, 'Usuario nao encontrado.', 404);
+  if (!(await bcrypt.compare(senhaAtual, linhas[0].senha_hash))) return erro(res, 'Senha atual incorreta.', 400);
+
+  await pool.query('UPDATE users SET senha_hash = ? WHERE id = ?', [await bcrypt.hash(novaSenha, 10), req.usuario.id]);
+  return ok(res, { alterada: true });
+});
+
+module.exports = { login, eu, alterarSenha };

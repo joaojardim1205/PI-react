@@ -1,77 +1,72 @@
-// Tema visual do aplicativo Easy Class
-// Paleta de cores extraída do protótipo (Figma) e do App.js original
+// Tema visual do Easy Class — tokens de cor, espaçamento, raio e tipografia.
+// Toda tela/componente deve usar estes tokens em vez de valores soltos.
 
 export const Cores = {
-  primaria:     '#2B4A49',   // verde-petróleo escuro — identidade da marca
-  primariaClara:'#3C6463',   // variação clara do verde-petróleo
-  azul:         '#4D9ED5',   // curva azul / avaliações
-  azulClaro:    '#7FBDE6',
-  amarelo:      '#F2D024',   // curva amarela
-  coral:        '#E5675A',   // curva coral / alertas
-  verde:        '#6BC96B',   // curva verde / sucesso
-  roxo:         '#9B8CE8',   // popups de confirmação (estilo Figma)
-  roxoEscuro:   '#7B6BD6',
-  laranja:      '#F0954A',   // categorias extras
+  primaria:      '#2B4A49',   // verde-petróleo — identidade da marca
+  primariaClara: '#3C6463',
+  primariaSuave: '#E3ECEB',   // fundo de destaques da marca
 
-  fundo:        '#FFFFFF',
-  fundoApp:     '#EEF1F1',   // fundo cinza claro das telas internas
-  fundoInput:   '#EEEEEE',
-  fundoCartao:  '#F7F7F7',
+  azul:     '#3D8FCB',
+  amarelo:  '#E8B90C',
+  coral:    '#E0604F',
+  verde:    '#3FA66B',
+  roxo:     '#7B6BD6',
+  laranja:  '#E8843A',
 
-  texto:        '#1A1A1A',
-  textoClaro:   '#767676',
-  borda:        '#1A1A1A',
-  bordaSuave:   '#E2E2E2',
+  fundo:       '#F3F5F5',     // fundo das telas
+  superficie:  '#FFFFFF',     // cartões, folhas, campos
+  fundoInput:  '#F1F3F3',
+  texto:       '#16201F',
+  textoClaro:  '#62706F',
+  textoFraco:  '#94A09F',
+  borda:       '#DCE2E2',
+  bordaSuave:  '#ECEFEF',
 
-  sidebarProfessor:   '#2B4A49', // verde-petróleo (visão professor)
-  sidebarCoordenacao: '#8B2020', // vinho/vermelho (visão coordenação)
-  sidebarAdmin:       '#8A6D1D', // dourado/âmbar escuro (visão administração)
+  sucesso: '#3FA66B',
+  alerta:  '#E8843A',
+  perigo:  '#D9534F',
+  branco:  '#FFFFFF',
+  sobreposicao: 'rgba(10, 20, 20, 0.45)',
 
-  sucesso:      '#6BC96B',
-  perigo:       '#E5675A',
-  branco:       '#FFFFFF',
+  papel: {
+    professor:   '#2B4A49',   // verde-petróleo
+    coordenacao: '#7A2E3A',   // vinho
+    admin:       '#7A6118',   // âmbar escuro
+  },
 };
 
-// Cores das menções qualitativas (padrão BNCC: ND/ED/D/PD)
-export const CoresMencao = {
-  ND: '#E5675A', // Não Desenvolvido — coral
-  ED: '#F0954A', // Em Desenvolvimento — laranja
-  D:  '#4D9ED5', // Desenvolvido — azul
-  PD: '#6BC96B', // Plenamente Desenvolvido — verde
-};
-
-// Paleta utilizada para escolher cores ao criar tipos/categorias personalizadas
+// Paleta para escolher cores ao criar tipos de avaliação, menções e instituições
 export const PaletaPersonalizada = [
-  '#4D9ED5', '#6BC96B', '#F2D024', '#E5675A',
-  '#9B8CE8', '#F0954A', '#2B4A49', '#7B6BD6',
+  '#3D8FCB', '#3FA66B', '#E8B90C', '#E0604F',
+  '#7B6BD6', '#E8843A', '#2B4A49', '#C2477F',
 ];
 
-// Cor de destaque (sidebar, cabeçalhos) conforme o papel do usuário logado
-export function corPorPapel(papel) {
-  if (papel === 'admin') return Cores.sidebarAdmin;
-  if (papel === 'coordenacao') return Cores.sidebarCoordenacao;
-  return Cores.sidebarProfessor;
-}
+export const Espaco = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
+export const Raio = { sm: 8, md: 12, lg: 16, xl: 22, total: 999 };
 
-export const Pontos = {
-  movel: 640,
-  tablet: 1024,
+export const Texto = {
+  titulo:    { fontSize: 24, fontWeight: '800', color: Cores.texto, letterSpacing: -0.4 },
+  secao:     { fontSize: 13, fontWeight: '800', color: Cores.textoClaro, textTransform: 'uppercase', letterSpacing: 0.6 },
+  corpo:     { fontSize: 15, color: Cores.texto },
+  destaque:  { fontSize: 16, fontWeight: '700', color: Cores.texto },
+  legenda:   { fontSize: 13, color: Cores.textoClaro },
+  pequeno:   { fontSize: 11, fontWeight: '700', color: Cores.textoClaro },
 };
 
-// Sombra padrão reutilizável (compatível iOS / Android / Web)
-export const sombra = (elevacao = 3) => ({
-  shadowColor: '#000',
-  shadowOffset: { width: 0, height: Math.max(1, Math.round(elevacao / 2)) },
-  shadowOpacity: 0.1,
-  shadowRadius: elevacao,
-  elevation: elevacao,
-});
+export function corPorPapel(papel) {
+  return Cores.papel[papel] || Cores.papel.professor;
+}
 
-// Sombra colorida (efeito "glow" suave para destaques)
-export const sombraColorida = (cor, elevacao = 6) => ({
-  shadowColor: cor,
-  shadowOffset: { width: 0, height: 3 },
-  shadowOpacity: 0.3,
-  shadowRadius: elevacao,
+// Cor com transparência a partir de um hex de 6 dígitos (ex.: comAlfa('#2B4A49', 0.12)).
+export function comAlfa(hex, alfa) {
+  const valor = Math.round(Math.max(0, Math.min(1, alfa)) * 255).toString(16).padStart(2, '0');
+  return `${hex.slice(0, 7)}${valor}`;
+}
+
+export const sombra = (elevacao = 2) => ({
+  shadowColor: '#0B1A1A',
+  shadowOffset: { width: 0, height: Math.max(1, Math.round(elevacao / 2)) },
+  shadowOpacity: 0.08,
+  shadowRadius: elevacao * 2,
   elevation: elevacao,
 });

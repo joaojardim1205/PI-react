@@ -1,37 +1,33 @@
-import 'react-native-gesture-handler';
 import React from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { Stack, Redirect, usePathname } from 'expo-router';
+import { Stack } from 'expo-router';
 
 import { Cores } from '../src/estilos/tema';
 import { ProvedorAutenticacao, useAutenticacao } from '../src/contextos/ContextoAutenticacao';
 import { ProvedorDados } from '../src/contextos/ContextoDados';
+import { ProvedorPreferencias } from '../src/contextos/ContextoPreferencias';
 import { ProvedorToast } from '../src/contextos/ContextoToast';
 
 /**
- * Layout raiz do Expo Router.
- *
- * Estrutura:
- *   GestureHandlerRootView → SafeAreaProvider → ProvedorAutenticacao → ProvedorDados → ProvedorToast → Guarda
- *
- * A Guarda decide automaticamente quais rotas exibir conforme o estado
- * de autenticação (público / professor / coordenação / administração),
- * reproduzindo o comportamento do antigo `Navegacao.js` baseado em
- * React Navigation.
+ * Layout raiz. Autenticação precisa ser o provedor mais externo (Dados depende dela).
+ * Cada área só existe para o perfil certo (Stack.Protected): ao entrar ou sair,
+ * o Expo Router volta para "/" (app/index.js), que leva à tela inicial do perfil.
  */
 export default function LayoutRaiz() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={e.flex}>
       <SafeAreaProvider>
         <ProvedorAutenticacao>
           <ProvedorDados>
-            <ProvedorToast>
-              <StatusBar style="dark" />
-              <Guarda />
-            </ProvedorToast>
+            <ProvedorPreferencias>
+              <ProvedorToast>
+                <StatusBar style="dark" />
+                <Rotas />
+              </ProvedorToast>
+            </ProvedorPreferencias>
           </ProvedorDados>
         </ProvedorAutenticacao>
       </SafeAreaProvider>
@@ -39,13 +35,9 @@ export default function LayoutRaiz() {
   );
 }
 
-const ROTAS_ADMIN = '/admin';
-const ROTAS_COORDENACAO = '/coordenacao';
-const ROTAS_PROFESSOR = '/professor';
-
-function Guarda() {
+function Rotas() {
   const { usuario, carregando } = useAutenticacao();
-  const pathname = usePathname();
+  const papel = usuario?.papel;
 
   if (carregando) {
     return (
@@ -55,40 +47,31 @@ function Guarda() {
     );
   }
 
-  // Não autenticado → só pode estar no login.
-  if (!usuario) {
-    if (pathname !== '/login') return <Redirect href="/login" />;
-    return <Pilha />;
-  }
-
-  const emLogin = pathname === '/login' || pathname === '/';
-  const emAreaAdmin = pathname.startsWith(ROTAS_ADMIN);
-  const emAreaCoordenacao = pathname.startsWith(ROTAS_COORDENACAO);
-  const emAreaProfessor = pathname.startsWith(ROTAS_PROFESSOR);
-
-  // Administração → acessa a própria área e também a de Coordenação.
-  if (usuario.papel === 'admin') {
-    if (emAreaProfessor || emLogin) return <Redirect href="/admin/painel" />;
-    return <Pilha />;
-  }
-
-  // Coordenação → só acessa a própria área.
-  if (usuario.papel === 'coordenacao') {
-    if (emAreaAdmin || emAreaProfessor || emLogin) return <Redirect href="/coordenacao/painel" />;
-    return <Pilha />;
-  }
-
-  // Professor → só acessa a própria área.
-  if (emAreaAdmin || emAreaCoordenacao || emLogin) return <Redirect href="/professor/inicio" />;
-  return <Pilha />;
-}
-
-function Pilha() {
   return (
-    <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />
+    <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+      <Stack.Screen name="index" />
+      <Stack.Protected guard={!usuario}>
+        <Stack.Screen name="login" options={{ animation: 'fade' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={papel === 'professor'}>
+        <Stack.Screen name="professor" />
+      </Stack.Protected>
+      {/* A administração também usa as ferramentas da coordenação. */}
+      <Stack.Protected guard={papel === 'coordenacao' || papel === 'admin'}>
+        <Stack.Screen name="coordenacao" />
+      </Stack.Protected>
+      <Stack.Protected guard={papel === 'admin'}>
+        <Stack.Screen name="admin" />
+      </Stack.Protected>
+      <Stack.Protected guard={Boolean(usuario)}>
+        <Stack.Screen name="perfil" />
+        <Stack.Screen name="exportar" />
+      </Stack.Protected>
+    </Stack>
   );
 }
 
 const e = StyleSheet.create({
+  flex: { flex: 1 },
   carregando: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Cores.fundo },
 });

@@ -1,216 +1,65 @@
-import React, { useState, useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Cores } from '../../estilos/tema';
+import React from 'react';
+import { useAutenticacao } from '../../contextos/ContextoAutenticacao';
 import { useDados } from '../../contextos/ContextoDados';
-import { useToast } from '../../contextos/ContextoToast';
-import LayoutApp from '../../componentes/LayoutApp';
-import LinhaLista from '../../componentes/LinhaLista';
-import EntradaAnimada from '../../componentes/EntradaAnimada';
-import EstadoVazio from '../../componentes/EstadoVazio';
-import ModalFormulario from '../../componentes/ModalFormulario';
-import Campo from '../../componentes/Campo';
-import Botao from '../../componentes/Botao';
-import PopupConfirmacao from '../../componentes/PopupConfirmacao';
+import TelaCadastro, { campoEscola } from '../../componentes/TelaCadastro';
+import { idsIguais } from '../../util/ids';
 
-const formVazio = { nome: '', serie: '', anoLetivo: String(new Date().getFullYear()), periodo: '', disciplinaId: '', professorId: '' };
+const PERIODOS = ['Manhã', 'Tarde', 'Noite', 'Integral'].map((p) => ({ valor: p, rotulo: p }));
 
-/**
- * Tela da Coordenação para montar a grade de turmas: nome, série, ano letivo,
- * período, disciplina e professor responsável. Excluir desativa a turma
- * (exclusão lógica no back-end) em vez de apagar o histórico.
- */
 export default function TelaCadastroTurma() {
+  const { usuario } = useAutenticacao();
   const {
-    turmas, disciplinas, professores, buscarDisciplinaPorId,
-    adicionarTurma, atualizarTurma, removerTurma, recarregarDados,
+    turmas, alunos, professores, disciplinas, instituicoes, adicionarTurma, atualizarTurma, removerTurma,
   } = useDados();
-  const { mostrarToast } = useToast();
-
-  const [busca, setBusca] = useState('');
-  const [modalAberto, setModalAberto] = useState(false);
-  const [editandoId, setEditandoId] = useState(null);
-  const [form, setForm] = useState(formVazio);
-  const [paraExcluir, setParaExcluir] = useState(null);
-  const [erroLocal, setErroLocal] = useState('');
-  const [salvando, setSalvando] = useState(false);
-
-  const lista = useMemo(() => {
-    const base = turmas.filter((t) => t.ativa !== false);
-    if (!busca.trim()) return base;
-    const q = busca.trim().toLowerCase();
-    return base.filter((t) => t.nome.toLowerCase().includes(q) || (t.serie || '').toLowerCase().includes(q));
-  }, [turmas, busca]);
-
-  const definir = (chave) => (valor) => setForm((p) => ({ ...p, [chave]: valor }));
-
-  const abrirNovo = () => {
-    setEditandoId(null);
-    setForm(formVazio);
-    setErroLocal('');
-    setModalAberto(true);
-  };
-
-  const abrirEdicao = (turma) => {
-    setEditandoId(turma.id);
-    setForm({
-      nome: turma.nome,
-      serie: turma.serie || '',
-      anoLetivo: turma.anoLetivo ? String(turma.anoLetivo) : String(new Date().getFullYear()),
-      periodo: turma.periodo || '',
-      disciplinaId: turma.disciplinaId || '',
-      professorId: turma.professorId || '',
-    });
-    setErroLocal('');
-    setModalAberto(true);
-  };
-
-  const salvar = async () => {
-    if (!form.nome.trim()) { setErroLocal('Dê um nome à turma.'); return; }
-    setSalvando(true);
-    try {
-      setErroLocal('');
-      if (editandoId) {
-        await atualizarTurma(editandoId, form);
-        mostrarToast('Turma atualizada.');
-      } else {
-        await adicionarTurma(form);
-        mostrarToast('Turma criada.');
-      }
-      setModalAberto(false);
-      setForm(formVazio);
-    } catch (erro) {
-      setErroLocal(erro.message || 'Não foi possível salvar a turma.');
-    } finally {
-      setSalvando(false);
-    }
-  };
+  const ativas = turmas.filter((t) => t.ativa).sort((a, b) => a.nome.localeCompare(b.nome));
+  const nome = (lista, id) => lista.find((item) => idsIguais(item.id, id))?.nome;
 
   return (
-    <LayoutApp
+    <TelaCadastro
       titulo="Turmas"
-      subtitulo="Monte a grade: série, disciplina e professor responsável."
-      acaoDireita={{ icone: 'add', aoPressionar: abrirNovo }}
-      aoAtualizar={recarregarDados}
-    >
-      <Campo valor={busca} aoMudar={setBusca} placeholder="🔍  Buscar por nome ou série" />
-
-      {lista.length === 0 ? (
-        <EstadoVazio
-          icone="easel-outline"
-          titulo="Nenhuma turma encontrada"
-          mensagem={busca ? 'Tente outro termo de busca.' : 'Crie a primeira turma da instituição.'}
-        />
-      ) : (
-        <View style={{ gap: 10 }}>
-          {lista.map((t, i) => {
-            const disciplina = buscarDisciplinaPorId(t.disciplinaId);
-            const professor = professores.find((p) => p.id === t.professorId);
-            return (
-              <EntradaAnimada key={t.id} indice={i}>
-                <LinhaLista
-                  iconeAvatar="easel-outline"
-                  corAvatar={Cores.coral}
-                  titulo={t.nome}
-                  subtitulo={`${disciplina?.nome || 'Sem disciplina'} · ${professor?.nome || 'Sem professor'} · ${t.periodo || t.serie || ''}`}
-                  mostrarSeta={false}
-                  aoPressionar={() => abrirEdicao(t)}
-                  direita={
-                    <View style={e.acoesLinha}>
-                      <Ionicons name="create-outline" size={20} color={Cores.textoClaro} />
-                      <TouchableOpacity
-                        onPress={() => setParaExcluir(t.id)}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      >
-                        <Ionicons name="trash-outline" size={20} color={Cores.coral} />
-                      </TouchableOpacity>
-                    </View>
-                  }
-                />
-              </EntradaAnimada>
-            );
-          })}
-        </View>
-      )}
-
-      <ModalFormulario
-        visivel={modalAberto}
-        aoFechar={() => setModalAberto(false)}
-        titulo={editandoId ? 'Editar turma' : 'Nova turma'}
-      >
-        <Campo rotulo="Nome da turma" valor={form.nome} aoMudar={definir('nome')} placeholder="Ex: 9º Ano A" />
-        <Campo rotulo="Série" valor={form.serie} aoMudar={definir('serie')} placeholder="Ex: 9º Ano" />
-        <Campo rotulo="Ano letivo" valor={form.anoLetivo} aoMudar={definir('anoLetivo')} placeholder="2026" tipoTeclado="number-pad" />
-        <Campo rotulo="Período" valor={form.periodo} aoMudar={definir('periodo')} placeholder="Manhã, Tarde..." />
-
-        <Text style={e.rotulo}>Disciplina</Text>
-        <View style={e.chipsLinha}>
-          {disciplinas.map((d) => (
-            <TouchableOpacity
-              key={d.id}
-              style={[e.chip, form.disciplinaId === d.id && e.chipAtivo]}
-              onPress={() => definir('disciplinaId')(d.id)}
-              activeOpacity={0.75}
-            >
-              <Text style={[e.chipTexto, form.disciplinaId === d.id && { color: Cores.branco }]}>{d.nome}</Text>
-            </TouchableOpacity>
-          ))}
-          {disciplinas.length === 0 && <Text style={e.avisoVazio}>Cadastre disciplinas primeiro.</Text>}
-        </View>
-
-        <Text style={e.rotulo}>Professor responsável</Text>
-        <View style={e.chipsLinha}>
-          {professores.map((p) => (
-            <TouchableOpacity
-              key={p.id}
-              style={[e.chip, form.professorId === p.id && e.chipAtivo]}
-              onPress={() => definir('professorId')(p.id)}
-              activeOpacity={0.75}
-            >
-              <Text style={[e.chipTexto, form.professorId === p.id && { color: Cores.branco }]}>{p.nome}</Text>
-            </TouchableOpacity>
-          ))}
-          {professores.length === 0 && <Text style={e.avisoVazio}>Cadastre professores primeiro.</Text>}
-        </View>
-
-        {erroLocal ? <Text style={e.erro}>{erroLocal}</Text> : null}
-
-        <View style={e.acoesModal}>
-          <Botao titulo="Cancelar" variante="contorno" aoPressionar={() => setModalAberto(false)} style={{ flex: 1 }} />
-          <Botao titulo={editandoId ? 'Salvar' : 'Criar'} aoPressionar={salvar} carregando={salvando} variante="sucesso" style={{ flex: 1 }} />
-        </View>
-      </ModalFormulario>
-
-      <PopupConfirmacao
-        visivel={!!paraExcluir}
-        mensagem="Quer mesmo desativar esta turma? O histórico é mantido."
-        aoConfirmar={async () => {
-          try {
-            await removerTurma(paraExcluir);
-            mostrarToast('Turma desativada.');
-          } catch (erro) {
-            mostrarToast(erro.message || 'Não foi possível desativar a turma.', 'erro');
-          } finally {
-            setParaExcluir(null);
-          }
-        }}
-        aoCancelar={() => setParaExcluir(null)}
-      />
-    </LayoutApp>
+      nomeItem="Turma"
+      icone="easel-outline"
+      itens={ativas}
+      buscarEm={(t) => [t.nome, t.serie, nome(professores, t.professorId), nome(disciplinas, t.disciplinaId)]}
+      linha={(t) => ({
+        titulo: t.nome,
+        subtitulo: [nome(disciplinas, t.disciplinaId), nome(professores, t.professorId) || 'Sem professor'].filter(Boolean).join(' · '),
+        detalhe: [t.serie, t.periodo, t.anoLetivo, `${alunos.filter((a) => idsIguais(a.turmaId, t.id)).length} alunos`].filter(Boolean).join(' · '),
+        icone: 'easel-outline',
+      })}
+      campos={(form) => {
+        // Professor e disciplina precisam ser da mesma escola da turma.
+        const daEscola = (item) => idsIguais(item.instituicaoId, form.instituicaoId);
+        return [
+          { nome: 'nome', rotulo: 'Nome da turma', obrigatorio: true, placeholder: 'Ex.: 9º Ano A' },
+          campoEscola(usuario, instituicoes),
+          { nome: 'serie', rotulo: 'Série', placeholder: 'Ex.: 9º Ano' },
+          { nome: 'periodo', rotulo: 'Período', tipo: 'opcoes', opcoes: PERIODOS },
+          { nome: 'anoLetivo', rotulo: 'Ano letivo', tipo: 'numero', placeholder: String(new Date().getFullYear()) },
+          {
+            nome: 'disciplinaId', rotulo: 'Disciplina', tipo: 'opcoes',
+            opcoes: [{ valor: null, rotulo: 'Nenhuma' }, ...disciplinas.filter(daEscola).map((d) => ({ valor: d.id, rotulo: d.nome }))],
+          },
+          {
+            nome: 'professorId', rotulo: 'Professor responsável', tipo: 'opcoes',
+            opcoes: [{ valor: null, rotulo: 'Nenhum' }, ...professores.filter(daEscola).map((p) => ({ valor: p.id, rotulo: p.nome }))],
+          },
+          { nome: 'descricao', rotulo: 'Observações', tipo: 'multilinha' },
+        ];
+      }}
+      formVazio={() => ({
+        nome: '', serie: '', periodo: 'Manhã', anoLetivo: String(new Date().getFullYear()),
+        disciplinaId: null, professorId: null, descricao: '', instituicaoId: usuario?.instituicaoId,
+      })}
+      paraFormulario={(t) => ({ ...t, anoLetivo: t.anoLetivo ? String(t.anoLetivo) : '' })}
+      validar={(form) => (form.anoLetivo && !/^\d{4}$/.test(form.anoLetivo) ? 'Ano letivo deve ter 4 dígitos (ex.: 2026).' : null)}
+      salvar={(form, item) => {
+        const dados = { ...form, anoLetivo: form.anoLetivo ? Number(form.anoLetivo) : null };
+        return item ? atualizarTurma(item.id, dados) : adicionarTurma(dados);
+      }}
+      remover={(item) => removerTurma(item.id)}
+      textoRemover="Desativar"
+      mensagemRemover={(t) => `${t.nome} sai das listas, mas notas, chamadas e diário ficam guardados.`}
+    />
   );
 }
-
-const e = StyleSheet.create({
-  acoesLinha: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 6 },
-  rotulo: { fontSize: 12, fontWeight: '700', color: Cores.texto, marginBottom: 8, marginTop: 2 },
-  chipsLinha: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
-  chip: {
-    paddingVertical: 8, paddingHorizontal: 16, borderRadius: 8,
-    borderWidth: 1.5, borderColor: Cores.bordaSuave,
-  },
-  chipAtivo: { backgroundColor: Cores.primaria, borderColor: Cores.primaria },
-  chipTexto: { fontSize: 13, fontWeight: '700', color: Cores.primaria },
-  avisoVazio: { fontSize: 12, color: Cores.textoClaro, fontStyle: 'italic' },
-  erro: { color: Cores.coral, fontSize: 12, marginTop: 4 },
-  acoesModal: { flexDirection: 'row', gap: 10, marginTop: 10 },
-});

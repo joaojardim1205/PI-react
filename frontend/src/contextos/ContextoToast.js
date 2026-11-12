@@ -1,5 +1,5 @@
 import React, {
-  createContext, useContext, useState, useCallback, useRef,
+  createContext, useContext, useState, useCallback, useRef, useEffect, useMemo,
 } from 'react';
 import { Animated, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,6 +13,8 @@ export function ProvedorToast({ children }) {
   const anim = useRef(new Animated.Value(0)).current;
   const timeoutRef = useRef(null);
 
+  useEffect(() => () => clearTimeout(timeoutRef.current), []);
+
   const esconder = useCallback(() => {
     Animated.timing(anim, { toValue: 0, duration: 180, useNativeDriver: true }).start(() => setToast(null));
   }, [anim]);
@@ -25,11 +27,13 @@ export function ProvedorToast({ children }) {
     timeoutRef.current = setTimeout(esconder, DURACAO_MS);
   }, [anim, esconder]);
 
+  // Valor estável: mostrar um aviso não faz as telas que usam useToast() re-renderizarem.
+  const valor = useMemo(() => ({ mostrarToast }), [mostrarToast]);
   const corFundo = toast?.tipo === 'erro' ? Cores.perigo : Cores.primaria;
   const icone = toast?.tipo === 'erro' ? 'alert-circle-outline' : 'checkmark-circle-outline';
 
   return (
-    <ContextoToast.Provider value={{ mostrarToast }}>
+    <ContextoToast.Provider value={valor}>
       {children}
       {toast ? (
         <Animated.View
@@ -64,7 +68,7 @@ const e = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 16,
-    bottom: 24,
+    bottom: 100, // acima da barra de abas
     borderRadius: 12,
     zIndex: 999,
     ...sombra(6),
@@ -73,5 +77,5 @@ const e = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 10,
     paddingVertical: 13, paddingHorizontal: 16,
   },
-  texto: { flex: 1, color: Cores.branco, fontSize: 13, fontWeight: '700' },
+  texto: { flex: 1, color: Cores.branco, fontSize: 14, fontWeight: '700' },
 });

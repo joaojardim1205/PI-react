@@ -1,87 +1,64 @@
-import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Text, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Cores } from '../../estilos/tema';
-import { useAutenticacao } from '../../contextos/ContextoAutenticacao';
-import { useDados } from '../../contextos/ContextoDados';
-import LayoutApp from '../../componentes/LayoutApp';
+import { useDados, useTurmasDoUsuario } from '../../contextos/ContextoDados';
+import {
+  calcularBoletim, corDaNota, dadosDaTurma, formatarNota,
+} from '../../util/desempenho';
+import Tela from '../../componentes/Tela';
 import LinhaLista from '../../componentes/LinhaLista';
-import EntradaAnimada from '../../componentes/EntradaAnimada';
 import EstadoVazio from '../../componentes/EstadoVazio';
-import Campo from '../../componentes/Campo';
-import { iniciaisDe } from '../../componentes/Avatar';
+import { Busca } from '../../componentes/Campo';
+import { SeletorOpcao } from '../../componentes/Seletores';
+import { idsIguais } from '../../util/ids';
 
-/**
- * Página de Alunos do Professor.
- * Lista todos os alunos das turmas das instituições do professor,
- * agrupados por turma, com campo de busca.
- */
+// Todos os alunos das turmas do professor, com média do ano e frequência.
 export default function TelaAlunosProfessor() {
   const router = useRouter();
-  const { usuario } = useAutenticacao();
-  const { instituicoes, turmas, alunos, buscarInstituicaoPorId, recarregarDados } = useDados();
+  const { alunos, avaliacoes, resultados, frequencias } = useDados();
+  const turmas = useTurmasDoUsuario();
   const [busca, setBusca] = useState('');
+  const [turmaFiltro, setTurmaFiltro] = useState('todas');
 
-  const idsInstituicoes = usuario?.instituicoes || [];
-
-  const grupos = useMemo(() => {
-    const minhasTurmas = turmas.filter(t => idsInstituicoes.includes(t.instituicaoId));
-    return minhasTurmas
-      .map(t => {
-        const inst = buscarInstituicaoPorId(t.instituicaoId);
-        let lista = alunos.filter(a => a.turmaId === t.id);
-        if (busca.trim()) {
-          const q = busca.trim().toLowerCase();
-          lista = lista.filter(a => a.nome.toLowerCase().includes(q) || String(a.matricula).includes(q));
-        }
-        return { turma: t, instituicao: inst, alunos: lista };
-      })
-      .filter(g => g.alunos.length > 0);
-  }, [turmas, alunos, busca, idsInstituicoes, buscarInstituicaoPorId]);
-
-  const total = grupos.reduce((s, g) => s + g.alunos.length, 0);
+  const linhas = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    return turmas
+      .filter((t) => turmaFiltro === 'todas' || idsIguais(t.id, turmaFiltro))
+      .flatMap((turma) => calcularBoletim(dadosDaTurma(turma.id, { alunos, avaliacoes, resultados, frequencias }))
+        .map((linha) => ({ ...linha, turma })))
+      .filter(({ aluno }) => !termo || aluno.nome.toLowerCase().includes(termo) || String(aluno.matricula).includes(termo))
+      .sort((a, b) => a.aluno.nome.localeCompare(b.aluno.nome));
+  }, [turmas, turmaFiltro, alunos, avaliacoes, resultados, frequencias, busca]);
 
   return (
-    <LayoutApp titulo="Meus Alunos" subtitulo={`${total} aluno(s) nas suas turmas.`} aoAtualizar={recarregarDados}>
-      <Campo rotulo="" valor={busca} aoMudar={setBusca} placeholder="🔍  Buscar por nome ou matrícula" />
-
-      {grupos.length === 0 ? (
-        <EstadoVazio
-          icone="people-outline"
-          titulo="Nenhum aluno encontrado"
-          mensagem={busca ? 'Tente outro termo de busca.' : 'Os alunos das suas turmas aparecem aqui.'}
+    <Tela titulo="Alunos" subtitulo={`${linhas.length} aluno(s) nas suas turmas`}>
+      <Busca valor={busca} aoMudar={setBusca} placeholder="Nome ou matrícula" />
+      {turmas.length > 1 ? (
+        <SeletorOpcao
+          opcoes={[{ valor: 'todas', rotulo: 'Todas' }, ...turmas.map((t) => ({ valor: t.id, rotulo: t.nome }))]}
+          valor={turmaFiltro}
+          aoSelecionar={setTurmaFiltro}
+          rolavel
         />
-      ) : (
-        grupos.map((g, gi) => (
-          <View key={g.turma.id} style={{ marginBottom: 22 }}>
-            <View style={e.cabecalhoGrupo}>
-              <View style={[e.pontoTurma, { backgroundColor: g.instituicao?.cor || Cores.azul }]} />
-              <Text style={e.grupoTitulo}>{g.turma.nome}</Text>
-              <Text style={e.grupoSub}>{g.instituicao?.nome} · {g.alunos.length}</Text>
-            </View>
-            <View style={{ gap: 10 }}>
-              {g.alunos.map((al, i) => (
-                <EntradaAnimada key={al.id} indice={gi + i}>
-                  <LinhaLista
-                    iniciais={iniciaisDe(al.nome)}
-                    corAvatar={Cores.verde}
-                    titulo={al.nome}
-                    subtitulo={`Matrícula: ${al.matricula} · ${g.turma.serie}`}
-                    aoPressionar={() => router.navigate(`/professor/perfil-aluno/${al.id}`)}
-                  />
-                </EntradaAnimada>
-              ))}
-            </View>
-          </View>
-        ))
-      )}
-    </LayoutApp>
+      ) : null}
+      {linhas.length === 0 ? (
+        <EstadoVazio icone="people-outline" titulo={busca ? 'Nenhum aluno encontrado' : 'Nenhum aluno'} mensagem={busca ? 'Tente outro nome ou matrícula.' : 'Suas turmas ainda não têm alunos matriculados.'} />
+      ) : linhas.map(({ aluno, turma, media, percentual }) => (
+        <LinhaLista
+          key={aluno.id}
+          titulo={aluno.nome}
+          subtitulo={`${turma.nome} · Matrícula ${aluno.matricula}`}
+          detalhe={percentual === null ? 'Sem chamada registrada' : `${percentual}% de presença`}
+          cor={corDaNota(media, Cores)}
+          direita={<Text style={[e.media, { color: corDaNota(media, Cores) }]}>{formatarNota(media)}</Text>}
+          aoPressionar={() => router.navigate(`/professor/perfil-aluno/${aluno.id}`)}
+        />
+      ))}
+    </Tela>
   );
 }
 
 const e = StyleSheet.create({
-  cabecalhoGrupo: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12, marginTop: 4 },
-  pontoTurma: { width: 12, height: 12, borderRadius: 6 },
-  grupoTitulo: { fontSize: 16, fontWeight: '800', color: Cores.primaria },
-  grupoSub: { fontSize: 12, color: Cores.textoClaro, marginLeft: 'auto' },
+  media: { fontSize: 18, fontWeight: '800', marginRight: 4 },
 });

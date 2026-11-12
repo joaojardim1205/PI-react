@@ -1,8 +1,8 @@
 const { Router } = require('express');
-const { criarCrud } = require('../util/crud');
-const extra = require('../controladores/alunosControlador');
+const { criarCrud, ESCOPO } = require('../util/crud');
 const { autenticar } = require('../middlewares/autenticacao');
 
+// Alunos sao removidos logicamente (ativo = 0); recadastrar a mesma matricula reativa o aluno.
 const crud = criarCrud('alunos', [
   'instituicao_id', 'turma_id', 'nome', 'email', 'matricula', 'data_nascimento',
   'responsavel_nome', 'responsavel_contato', 'observacoes', 'ativo',
@@ -11,15 +11,12 @@ const crud = criarCrud('alunos', [
   camposObrigatorios: ['instituicao_id', 'nome', 'matricula'],
   apenasAtivos: 'ativo',
   remocaoLogica: 'ativo',
+  reativarPor: ['instituicao_id', 'matricula'],
+  referencias: { turma_id: ESCOPO.turmas },
 });
 
 const rotas = Router();
 rotas.use(autenticar);
-
-rotas.get('/turma/:turmaId', extra.porTurma);
-rotas.get('/:id/feedbacks', extra.feedbacks);
-rotas.get('/:id/progresso', extra.progresso);
-
 rotas.get('/', crud.listar);
 rotas.get('/:id', crud.obter);
 rotas.post('/', crud.criar);

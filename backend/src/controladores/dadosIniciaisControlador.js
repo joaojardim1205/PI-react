@@ -1,233 +1,95 @@
 const { pool } = require('../config/bancoDados');
 const { assincrono, ok } = require('../util/resposta');
-const { numeroOuNulo: numero, booleano } = require('../util/numeros');
+const { anexarRespostas } = require('./desempenhoControlador');
 
-function filtroInstituicao(req, alias = '') {
-  if (req.usuario.role === 'ADMIN') return { sql: '', valores: [] };
-  const coluna = alias ? `${alias}.instituicao_id` : 'instituicao_id';
-  return { sql: ` WHERE ${coluna} = ?`, valores: [req.usuario.instituicaoId] };
+// Agrupa linhas por uma coluna: Map(valor -> [linhas]).
+function agruparPor(linhas, coluna) {
+  const grupos = new Map();
+  for (const linha of linhas) {
+    const lista = grupos.get(linha[coluna]) || [];
+    lista.push(linha);
+    grupos.set(linha[coluna], lista);
+  }
+  return grupos;
 }
 
+/**
+ * GET /dados-iniciais — tudo o que o app precisa, numa chamada só.
+ * Devolve as linhas do banco (snake_case); o app converte em ContextoDados.
+ * ADMIN enxerga todas as escolas; os demais, só a própria.
+ */
 const carregar = assincrono(async (req, res) => {
-  const escopoDireto = filtroInstituicao(req);
-  const escopoTurma = filtroInstituicao(req, 't');
+  const ehAdmin = req.usuario.role === 'ADMIN';
+  const escola = ehAdmin ? '1 = 1' : 'instituicao_id = ?';
+  const escolaTurma = ehAdmin ? '1 = 1' : 't.instituicao_id = ?';
+  const valores = ehAdmin ? [] : [req.usuario.instituicaoId];
+  const consultar = async (sql) => (await pool.query(sql, valores))[0];
 
-  const [instituicoes] = await pool.query(
-    req.usuario.role === 'ADMIN'
-      ? 'SELECT * FROM instituicoes ORDER BY nome'
-      : 'SELECT * FROM instituicoes WHERE id = ? ORDER BY nome',
-    req.usuario.role === 'ADMIN' ? [] : [req.usuario.instituicaoId]
-  );
+  const [
+    instituicoes, professores, coordenadores, disciplinas, turmas, alunos, tiposAvaliacao, mencoes,
+    avaliacoes, conteudos, frequencias, grupos,
+  ] = await Promise.all([
+    consultar(`SELECT id, nome, cnpj, endereco, telefone, email, cor FROM instituicoes WHERE ${ehAdmin ? '1 = 1' : 'id = ?'} ORDER BY nome`),
+    consultar(`SELECT id, instituicao_id, nome, email, disciplina FROM users
+                WHERE ${escola} AND role = 'PROFESSOR' AND ativo = 1 ORDER BY nome`),
+    // So o ADMIN gerencia coordenadores.
+    ehAdmin
+      ? consultar("SELECT id, instituicao_id, nome, email FROM users WHERE role = 'COORDENADOR' AND ativo = 1 ORDER BY nome")
+      : [],
+    consultar(`SELECT * FROM disciplinas WHERE ${escola} ORDER BY nome`),
+    consultar(`SELECT * FROM turmas WHERE ${escola} ORDER BY nome`),
+    consultar(`SELECT * FROM alunos WHERE ${escola} AND ativo = 1 ORDER BY nome`),
+    consultar(`SELECT * FROM tipos_avaliacao WHERE ${escola} ORDER BY id`),
+    consultar(`SELECT * FROM mencoes WHERE ${escola} ORDER BY nota_min`),
+    consultar(`SELECT a.* FROM avaliacoes a JOIN turmas t ON t.id = a.turma_id
+                WHERE ${escolaTurma} ORDER BY a.data_aplicacao DESC, a.id DESC`),
+    consultar(`SELECT c.* FROM conteudos c JOIN turmas t ON t.id = c.turma_id
+                WHERE ${escolaTurma} ORDER BY COALESCE(c.data_aula, DATE(c.created_at)) DESC, c.id DESC`),
+    // Chamada e notas são as coleções que mais crescem: só as colunas que o app usa.
+    consultar(`SELECT f.id, f.turma_id, f.aluno_id, f.data, f.presente, f.justificativa
+                 FROM frequencias f JOIN turmas t ON t.id = f.turma_id
+                WHERE ${escolaTurma} ORDER BY f.data DESC, f.aluno_id`),
+    consultar(`SELECT g.* FROM grupos g JOIN turmas t ON t.id = g.turma_id WHERE ${escolaTurma} ORDER BY g.nome`),
+  ]);
 
-  const [professores] = await pool.query(
-    `SELECT id, instituicao_id, nome, email, disciplina, foto_url, ativo
-       FROM users${escopoDireto.sql}${escopoDireto.sql ? ' AND' : ' WHERE'} role = 'PROFESSOR' AND ativo = 1
-      ORDER BY nome`,
-    escopoDireto.valores
-  );
+  const avaliacaoIds = avaliacoes.map((a) => a.id);
+  const grupoIds = grupos.map((g) => g.id);
+  const [questoes, resultados, integrantes] = await Promise.all([
+    avaliacaoIds.length
+      ? pool.query('SELECT * FROM questoes WHERE avaliacao_id IN (?) ORDER BY avaliacao_id, ordem, id', [avaliacaoIds]).then((r) => r[0])
+      : [],
+    avaliacaoIds.length
+      ? pool.query(
+        `SELECT id, avaliacao_id, aluno_id, percentual_acerto, nota_numerica, mencao, faltas, observacao_geral
+           FROM desempenho_avaliacao WHERE avaliacao_id IN (?) ORDER BY id`,
+        [avaliacaoIds]
+      )
+        .then((r) => anexarRespostas(pool, r[0]))
+      : [],
+    grupoIds.length
+      ? pool.query('SELECT aluno_id, grupo_id FROM aluno_grupo WHERE grupo_id IN (?)', [grupoIds]).then((r) => r[0])
+      : [],
+  ]);
 
-  const [disciplinas] = await pool.query(
-    `SELECT * FROM disciplinas${escopoDireto.sql} ORDER BY nome`,
-    escopoDireto.valores
-  );
-  const [turmas] = await pool.query(
-    `SELECT * FROM turmas${escopoDireto.sql} ORDER BY nome`,
-    escopoDireto.valores
-  );
-  const [alunos] = await pool.query(
-    `SELECT * FROM alunos${escopoDireto.sql}${escopoDireto.sql ? ' AND' : ' WHERE'} ativo = 1 ORDER BY nome`,
-    escopoDireto.valores
-  );
-  const [tiposAvaliacao] = await pool.query(
-    `SELECT * FROM tipos_avaliacao${escopoDireto.sql} ORDER BY id`,
-    escopoDireto.valores
-  );
-  const [mencoes] = await pool.query(
-    `SELECT * FROM mencoes${escopoDireto.sql} ORDER BY nota_min`,
-    escopoDireto.valores
-  );
-  const [avaliacoes] = await pool.query(
-    `SELECT a.*
-       FROM avaliacoes a
-       JOIN turmas t ON t.id = a.turma_id${escopoTurma.sql}
-      ORDER BY a.data_aplicacao DESC, a.id DESC`,
-    escopoTurma.valores
-  );
+  const alunosPorTurma = agruparPor(alunos, 'turma_id');
+  const questoesPorAvaliacao = agruparPor(questoes, 'avaliacao_id');
+  const integrantesPorGrupo = agruparPor(integrantes, 'grupo_id');
 
-  const [conteudos] = await pool.query(
-    `SELECT c.*
-       FROM conteudos c
-       JOIN turmas t ON t.id = c.turma_id${escopoTurma.sql}
-      ORDER BY c.created_at DESC, c.id DESC`,
-    escopoTurma.valores
-  );
-
-  const avaliacaoIds = avaliacoes.map((item) => item.id);
-  let questoes = [];
-  let desempenhos = [];
-  let detalhesQuestoes = [];
-
-  if (avaliacaoIds.length) {
-    const marcadores = avaliacaoIds.map(() => '?').join(',');
-    [questoes] = await pool.query(
-      `SELECT * FROM questoes WHERE avaliacao_id IN (${marcadores}) ORDER BY avaliacao_id, ordem, id`,
-      avaliacaoIds
-    );
-    [desempenhos] = await pool.query(
-      `SELECT * FROM desempenho_avaliacao WHERE avaliacao_id IN (${marcadores}) ORDER BY id`,
-      avaliacaoIds
-    );
-
-    const desempenhoIds = desempenhos.map((item) => item.id);
-    if (desempenhoIds.length) {
-      const marcadoresDesempenho = desempenhoIds.map(() => '?').join(',');
-      [detalhesQuestoes] = await pool.query(
-        `SELECT * FROM desempenho_questao WHERE desempenho_avaliacao_id IN (${marcadoresDesempenho}) ORDER BY id`,
-        desempenhoIds
-      );
-    }
-  }
-
-  const questoesPorAvaliacao = new Map();
-  for (const questao of questoes) {
-    const lista = questoesPorAvaliacao.get(questao.avaliacao_id) || [];
-    lista.push({
-      id: questao.id,
-      enunciado: questao.enunciado,
-      competencia: questao.competencia || '',
-      peso: numero(questao.peso) ?? 1,
-      ordem: questao.ordem,
-    });
-    questoesPorAvaliacao.set(questao.avaliacao_id, lista);
-  }
-
-  const detalhePorDesempenho = new Map();
-  for (const detalhe of detalhesQuestoes) {
-    const lista = detalhePorDesempenho.get(detalhe.desempenho_avaliacao_id) || [];
-    lista.push(detalhe);
-    detalhePorDesempenho.set(detalhe.desempenho_avaliacao_id, lista);
-  }
-
-  const dados = {
-    instituicoes: instituicoes.map((item) => ({
-      id: item.id,
-      nome: item.nome,
-      cnpj: item.cnpj || '',
-      endereco: item.endereco || '',
-      telefone: item.telefone || '',
-      email: item.email || '',
-      cor: item.cor || '#2B4A49',
-    })),
-    professores: professores.map((item) => ({
-      id: item.id,
-      nome: item.nome,
-      email: item.email,
-      usuario: item.email,
-      disciplina: item.disciplina || '',
-      instituicaoId: item.instituicao_id,
-      instituicoes: [item.instituicao_id],
-      papel: 'professor',
-      ativo: booleano(item.ativo),
-      fotoUrl: item.foto_url || null,
-    })),
-    disciplinas: disciplinas.map((item) => ({
-      id: item.id,
-      instituicaoId: item.instituicao_id,
-      nome: item.nome,
-      descricao: item.descricao || '',
-    })),
-    turmas: turmas.map((item) => ({
-      id: item.id,
-      nome: item.nome,
-      serie: item.serie || '',
-      anoLetivo: item.ano_letivo ? Number(item.ano_letivo) : null,
-      periodo: item.periodo || '',
-      descricao: item.descricao || '',
-      instituicaoId: item.instituicao_id,
-      disciplinaId: item.disciplina_id,
-      professorId: item.professor_id,
-      ativa: booleano(item.ativa),
-      alunoIds: alunos.filter((aluno) => aluno.turma_id === item.id).map((aluno) => aluno.id),
-    })),
-    alunos: alunos.map((item) => ({
-      id: item.id,
-      nome: item.nome,
-      email: item.email || '',
-      matricula: item.matricula,
-      turmaId: item.turma_id,
-      instituicaoId: item.instituicao_id,
-      dataNascimento: item.data_nascimento,
-      responsavelNome: item.responsavel_nome || '',
-      responsavelContato: item.responsavel_contato || '',
-      observacoes: item.observacoes || '',
-      ativo: booleano(item.ativo),
-      papel: 'aluno',
-    })),
-    tiposAvaliacao: tiposAvaliacao.map((item) => ({
-      id: item.id,
-      instituicaoId: item.instituicao_id,
-      nome: item.nome,
-      icone: item.icone,
-      cor: item.cor,
-      modo: item.modo,
-      descricao: item.descricao || '',
-      removivel: booleano(item.removivel),
-    })),
-    mencoes: mencoes.map((item) => ({
-      id: item.id,
-      instituicaoId: item.instituicao_id,
-      codigo: item.codigo,
-      nome: item.nome,
-      cor: item.cor,
-      notaMin: numero(item.nota_min) ?? 0,
-      notaMax: numero(item.nota_max) ?? 10,
-    })),
-    avaliacoes: avaliacoes.map((item) => ({
-      id: item.id,
-      titulo: item.titulo,
-      descricao: item.descricao || '',
-      disciplina: item.disciplina_id || 'Geral',
-      disciplinaId: item.disciplina_id,
-      professorId: item.professor_id,
-      tipo: item.tipo_id,
-      turmaId: item.turma_id,
-      data: item.data_aplicacao,
-      trimestre: item.trimestre,
-      questoes: questoesPorAvaliacao.get(item.id) || [],
-      modo: item.modo,
-      peso: numero(item.peso) ?? 1,
-      publicada: booleano(item.publicada),
-    })),
-    resultados: desempenhos.map((item) => {
-      const idsQuestoes = (questoesPorAvaliacao.get(item.avaliacao_id) || []).map((questao) => questao.id);
-      const porQuestao = new Map(
-        (detalhePorDesempenho.get(item.id) || []).map((detalhe) => [detalhe.questao_id, booleano(detalhe.acertou)])
-      );
-      return {
-        id: item.id,
-        avaliacaoId: item.avaliacao_id,
-        alunoId: item.aluno_id,
-        percentualAcerto: numero(item.percentual_acerto),
-        notaManual: numero(item.nota_numerica),
-        mencao: item.mencao,
-        faltas: item.faltas || 0,
-        status: item.status,
-        observacao: item.observacao_geral || '',
-        respostas: idsQuestoes.map((questaoId) => porQuestao.get(questaoId) || false),
-      };
-    }),
-    conteudos: conteudos.map((item) => ({
-      id: item.id,
-      turmaId: item.turma_id,
-      professorId: item.professor_id,
-      titulo: item.titulo,
-      descricao: item.descricao || '',
-      link: item.link || '',
-      createdAt: item.created_at,
-    })),
-  };
-
-  return ok(res, dados);
+  return ok(res, {
+    instituicoes,
+    professores,
+    coordenadores,
+    disciplinas,
+    turmas: turmas.map((t) => ({ ...t, aluno_ids: (alunosPorTurma.get(t.id) || []).map((a) => a.id) })),
+    alunos,
+    tiposAvaliacao,
+    mencoes,
+    avaliacoes: avaliacoes.map((a) => ({ ...a, questoes: questoesPorAvaliacao.get(a.id) || [] })),
+    resultados,
+    conteudos,
+    frequencias,
+    grupos: grupos.map((g) => ({ ...g, aluno_ids: (integrantesPorGrupo.get(g.id) || []).map((i) => i.aluno_id) })),
+  });
 });
 
 module.exports = { carregar };

@@ -1,1 +1,1 @@
-export { default } from '../../src/telas/professor/TelaTiposAvaliacao';
+export { default } from '../../src/telas/TelaTiposAvaliacao';

@@ -1,5 +1,22 @@
 # Claude Flow / Claude Code local runtime state (machine-specific, not project source)
 .claude-flow/
-.claude/settings.local.json
-.claude/proven-config.json
-.claude/.proven-config-version
+.claude/
+
+# Ruflo local secrets and runtime data
+.env
+.env.local
+.env.*.local
+.claude-flow/data/
+.claude-flow/logs/
+.claude-flow/sessions/
+
+# Bancos/estado locais de ferramentas de agente (nao fazem parte do projeto)
+agentdb.rvf
+agentdb.rvf.lock
+ruvector.db
+.swarm/
+.agents/
+
+# Testes automatizados: ficam só na máquina do mantenedor (não vão para o repositório)
+backend/testes/
+frontend/testes/

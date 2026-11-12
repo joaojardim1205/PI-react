@@ -1,28 +1,10 @@
-CREATE DATABASE IF NOT EXISTS easy_class
+-- Recria o banco do zero (npm run db:setup troca "easy_class" pelo DB_NOME do .env).
+DROP DATABASE IF EXISTS easy_class;
+CREATE DATABASE easy_class
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
 USE easy_class;
-
-SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS conteudos;
-DROP TABLE IF EXISTS relatorios;
-DROP TABLE IF EXISTS progresso_aluno;
-DROP TABLE IF EXISTS feedbacks;
-DROP TABLE IF EXISTS desempenho_questao;
-DROP TABLE IF EXISTS desempenho_avaliacao;
-DROP TABLE IF EXISTS questoes;
-DROP TABLE IF EXISTS avaliacoes;
-DROP TABLE IF EXISTS aluno_grupo;
-DROP TABLE IF EXISTS grupos;
-DROP TABLE IF EXISTS alunos;
-DROP TABLE IF EXISTS turmas;
-DROP TABLE IF EXISTS disciplinas;
-DROP TABLE IF EXISTS mencoes;
-DROP TABLE IF EXISTS tipos_avaliacao;
-DROP TABLE IF EXISTS users;
-DROP TABLE IF EXISTS instituicoes;
-SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE instituicoes (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -298,48 +280,6 @@ CREATE TABLE feedbacks (
     KEY idx_feedbacks_avaliacao (avaliacao_id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE progresso_aluno (
-    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    aluno_id BIGINT UNSIGNED NOT NULL,
-    periodo VARCHAR(30) NOT NULL,
-    desempenho_medio DECIMAL(5,2) NOT NULL DEFAULT 0.00,
-    total_avaliacoes INT NOT NULL DEFAULT 0,
-    observacoes TEXT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_progresso_aluno_aluno
-        FOREIGN KEY (aluno_id) REFERENCES alunos(id)
-        ON DELETE CASCADE ON UPDATE CASCADE,
-    UNIQUE KEY uq_progresso_aluno_periodo (aluno_id, periodo)
-) ENGINE=InnoDB;
-
-CREATE TABLE relatorios (
-    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    instituicao_id BIGINT UNSIGNED NULL,
-    turma_id BIGINT UNSIGNED NULL,
-    aluno_id BIGINT UNSIGNED NULL,
-    professor_id BIGINT UNSIGNED NULL,
-    tipo ENUM('ALUNO', 'TURMA', 'DISCIPLINA', 'GERAL') NOT NULL,
-    titulo VARCHAR(150) NOT NULL,
-    conteudo LONGTEXT NULL,
-    periodo_referencia VARCHAR(30) NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_relatorios_instituicao
-        FOREIGN KEY (instituicao_id) REFERENCES instituicoes(id)
-        ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT fk_relatorios_turma
-        FOREIGN KEY (turma_id) REFERENCES turmas(id)
-        ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT fk_relatorios_aluno
-        FOREIGN KEY (aluno_id) REFERENCES alunos(id)
-        ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT fk_relatorios_professor
-        FOREIGN KEY (professor_id) REFERENCES users(id)
-        ON DELETE SET NULL ON UPDATE CASCADE,
-    KEY idx_relatorios_tipo (tipo)
-) ENGINE=InnoDB;
-
 -- conteudo (material/aviso) que o professor publica para os alunos de uma turma
 CREATE TABLE conteudos (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -348,6 +288,7 @@ CREATE TABLE conteudos (
     titulo VARCHAR(150) NOT NULL,
     descricao TEXT NULL,
     link VARCHAR(500) NULL,
+    data_aula DATE NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_conteudos_turma
@@ -357,6 +298,26 @@ CREATE TABLE conteudos (
         FOREIGN KEY (professor_id) REFERENCES users(id)
         ON DELETE SET NULL ON UPDATE CASCADE,
     KEY idx_conteudos_turma (turma_id)
+) ENGINE=InnoDB;
+
+-- chamada diaria: um registro por aluno, turma e dia de aula
+CREATE TABLE frequencias (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    turma_id BIGINT UNSIGNED NOT NULL,
+    aluno_id BIGINT UNSIGNED NOT NULL,
+    data DATE NOT NULL,
+    presente TINYINT(1) NOT NULL DEFAULT 1,
+    justificativa VARCHAR(255) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_frequencias_turma
+        FOREIGN KEY (turma_id) REFERENCES turmas(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_frequencias_aluno
+        FOREIGN KEY (aluno_id) REFERENCES alunos(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    UNIQUE KEY uq_frequencia_aluno_dia (turma_id, aluno_id, data),
+    KEY idx_frequencias_data (turma_id, data)
 ) ENGINE=InnoDB;
 
 -- =====================================================
@@ -472,7 +433,7 @@ INSERT INTO avaliacoes (turma_id, professor_id, disciplina_id, tipo_id, titulo, 
 VALUES
 (1, 3, 1, 1, 'Prova — Interpretação de Texto', 'Avaliação escrita sobre interpretação e compreensão textual.', 'quantitativo', '2026-08-10', 3, 1.00, 1),
 (1, 3, 1, 2, 'Trabalho — Análise Literária: Dom Casmurro', 'Trabalho em grupo sobre a obra de Machado de Assis.', 'misto', '2026-07-22', 3, 1.00, 1),
-(2, 4, 2, 5, 'Prova — Equações do 2º Grau', 'Avaliação escrita sobre resolução de equações quadráticas.', 'quantitativo', '2026-08-05', 3, 1.00, 1),
+(2, 4, 2, 1, 'Prova — Equações do 2º Grau', 'Avaliação escrita sobre resolução de equações quadráticas.', 'quantitativo', '2026-08-05', 3, 1.00, 1),
 (3, 5, 3, 4, 'Seminário — Ecossistemas Brasileiros', 'Apresentação oral em grupo sobre biomas do Brasil.', 'qualitativo', '2026-08-14', 3, 1.00, 1),
 (4, 8, 7, 5, 'Prova — Frações e Números Decimais', 'Avaliação escrita sobre frações e conversão decimal.', 'quantitativo', '2026-08-07', 3, 1.00, 1),
 (5, 9, 8, 6, 'Trabalho — Geopolítica Mundial', 'Trabalho sobre blocos econômicos e relações internacionais.', 'misto', '2026-07-30', 3, 1.00, 0);
@@ -521,43 +482,30 @@ VALUES
 (4, 1, 0, 0.00), (4, 2, 0, 0.00), (4, 3, 1, 1.00);
 
 -- ── Conteúdos publicados pelos professores para as turmas ────────────────
-INSERT INTO conteudos (turma_id, professor_id, titulo, descricao, link)
+INSERT INTO conteudos (turma_id, professor_id, titulo, descricao, link, data_aula)
 VALUES
-(1, 3, 'Slides — Figuras de Linguagem', 'Apresentação usada em aula sobre metáforas, metonímias e comparações.', NULL),
-(1, 3, 'Lista de Exercícios — Interpretação de Texto', 'Exercícios complementares para revisão antes da prova.', 'https://easyclass.exemplo.com/materiais/interpretacao-texto.pdf'),
-(2, 4, 'Videoaula — Equações do 2º Grau', 'Aula gravada explicando a fórmula de Bhaskara passo a passo.', 'https://easyclass.exemplo.com/videos/equacoes-2-grau'),
-(3, 5, 'Roteiro do Seminário — Ecossistemas', 'Orientações e critérios de avaliação para a apresentação em grupo.', NULL),
-(4, 8, 'Lista de Frações', 'Exercícios de fixação sobre frações equivalentes e operações.', NULL),
-(5, 9, 'Material de Apoio — Geopolítica Mundial', 'Textos e mapas de apoio para o trabalho sobre blocos econômicos.', 'https://easyclass.exemplo.com/materiais/geopolitica');
+(1, 3, 'Slides — Figuras de Linguagem', 'Apresentação usada em aula sobre metáforas, metonímias e comparações.', NULL, '2026-08-03'),
+(1, 3, 'Lista de Exercícios — Interpretação de Texto', 'Exercícios complementares para revisão antes da prova.', 'https://easyclass.exemplo.com/materiais/interpretacao-texto.pdf', '2026-08-06'),
+(2, 4, 'Videoaula — Equações do 2º Grau', 'Aula gravada explicando a fórmula de Bhaskara passo a passo.', 'https://easyclass.exemplo.com/videos/equacoes-2-grau', '2026-08-01'),
+(3, 5, 'Roteiro do Seminário — Ecossistemas', 'Orientações e critérios de avaliação para a apresentação em grupo.', NULL, '2026-08-07'),
+(4, 8, 'Lista de Frações', 'Exercícios de fixação sobre frações equivalentes e operações.', NULL, '2026-08-02'),
+(5, 9, 'Material de Apoio — Geopolítica Mundial', 'Textos e mapas de apoio para o trabalho sobre blocos econômicos.', 'https://easyclass.exemplo.com/materiais/geopolitica', '2026-07-24');
 
-CREATE OR REPLACE VIEW vw_alunos_turma AS
-SELECT
-    a.id AS aluno_id,
-    a.nome AS aluno_nome,
-    a.matricula,
-    t.id AS turma_id,
-    t.nome AS turma_nome,
-    d.nome AS disciplina,
-    i.nome AS instituicao
+-- ── Grupos de trabalho (id 1-3) e seus integrantes ──────────────────────
+INSERT INTO grupos (turma_id, nome, descricao)
+VALUES
+(1, 'Grupo Capitu', 'Trabalho de análise literária: Dom Casmurro.'),
+(1, 'Grupo Bentinho', 'Trabalho de análise literária: Dom Casmurro.'),
+(3, 'Grupo Cerrado', 'Seminário sobre ecossistemas brasileiros.');
+
+INSERT INTO aluno_grupo (aluno_id, grupo_id)
+VALUES (1, 1), (2, 1), (3, 1), (4, 2), (5, 2), (11, 3), (12, 3);
+
+-- ── Chamada: duas aulas recentes de cada turma, com algumas faltas ──────
+INSERT INTO frequencias (turma_id, aluno_id, data, presente, justificativa)
+SELECT a.turma_id, a.id, dias.data,
+       CASE WHEN MOD(a.id + DAY(dias.data), 6) = 0 THEN 0 ELSE 1 END,
+       NULL
 FROM alunos a
-LEFT JOIN turmas t ON t.id = a.turma_id
-LEFT JOIN disciplinas d ON d.id = t.disciplina_id
-LEFT JOIN instituicoes i ON i.id = a.instituicao_id
-WHERE a.ativo = 1;
-
-CREATE OR REPLACE VIEW vw_historico_desempenho AS
-SELECT
-    da.id AS desempenho_id,
-    al.id AS aluno_id,
-    al.nome AS aluno_nome,
-    av.id AS avaliacao_id,
-    av.titulo AS avaliacao,
-    av.modo,
-    av.data_aplicacao,
-    da.percentual_acerto,
-    da.nota_numerica,
-    da.mencao,
-    da.status
-FROM desempenho_avaliacao da
-INNER JOIN alunos al ON al.id = da.aluno_id
-INNER JOIN avaliacoes av ON av.id = da.avaliacao_id;
+CROSS JOIN (SELECT DATE('2026-08-03') AS data UNION ALL SELECT DATE('2026-08-04')) AS dias
+WHERE a.turma_id IS NOT NULL;

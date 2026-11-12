@@ -1,10 +1,14 @@
 import { Redirect } from 'expo-router';
+import { useAutenticacao } from '../src/contextos/ContextoAutenticacao';
 
-/**
- * Rota raiz "/". A Guarda em app/_layout.js já cuida do redirecionamento
- * conforme o estado de autenticação; aqui apenas apontamos para o login
- * como destino padrão caso a Guarda ainda não tenha decidido.
- */
+const INICIO_POR_PAPEL = {
+  professor: '/professor/inicio',
+  coordenacao: '/coordenacao/painel',
+  admin: '/admin/painel',
+};
+
+// Rota "/": leva cada perfil à sua tela inicial (ou ao login).
 export default function Index() {
-  return <Redirect href="/login" />;
+  const { usuario } = useAutenticacao();
+  return <Redirect href={usuario ? INICIO_POR_PAPEL[usuario.papel] : '/login'} />;
 }

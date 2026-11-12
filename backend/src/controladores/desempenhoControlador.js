@@ -1,203 +1,136 @@
 const { pool } = require('../config/bancoDados');
 const { assincrono, ok, erro } = require('../util/resposta');
 const { numeroOuNulo } = require('../util/numeros');
+const { ESCOPO } = require('../util/crud');
 
-function normalizarCabecalho(item, respostas = []) {
-  return {
-    id: item.id,
-    avaliacaoId: item.avaliacao_id,
-    alunoId: item.aluno_id,
-    percentualAcerto: numeroOuNulo(item.percentual_acerto),
-    notaManual: numeroOuNulo(item.nota_numerica),
-    mencao: item.mencao,
-    faltas: Number(item.faltas || 0),
-    status: item.status,
-    observacao: item.observacao_geral || '',
-    respostas,
-  };
-}
+const STATUS_VALIDOS = ['PENDENTE', 'EM_ANALISE', 'CONCLUIDO'];
 
-// Normaliza um lote de linhas de uma so vez (2 consultas no total, nao 2 por linha).
-async function normalizarLote(conexao, linhas) {
+/**
+ * Acrescenta a cada linha de desempenho_avaliacao o campo `respostas`: certo/errado
+ * por questao, na ordem das questoes da avaliacao. Duas consultas para o lote inteiro.
+ */
+async function anexarRespostas(conexao, linhas) {
   if (!linhas.length) return [];
-
-  const avaliacaoIds = [...new Set(linhas.map((linha) => linha.avaliacao_id))];
-  const desempenhoIds = linhas.map((linha) => linha.id);
-  const marcadoresAvaliacao = avaliacaoIds.map(() => '?').join(',');
-  const marcadoresDesempenho = desempenhoIds.map(() => '?').join(',');
-
   const [questoes] = await conexao.query(
-    `SELECT id, avaliacao_id FROM questoes WHERE avaliacao_id IN (${marcadoresAvaliacao}) ORDER BY ordem, id`,
-    avaliacaoIds
+    'SELECT id, avaliacao_id FROM questoes WHERE avaliacao_id IN (?) ORDER BY ordem, id',
+    [[...new Set(linhas.map((l) => l.avaliacao_id))]]
   );
   const [detalhes] = await conexao.query(
-    `SELECT desempenho_avaliacao_id, questao_id, acertou
-       FROM desempenho_questao
-      WHERE desempenho_avaliacao_id IN (${marcadoresDesempenho})`,
-    desempenhoIds
+    'SELECT desempenho_avaliacao_id, questao_id, acertou FROM desempenho_questao WHERE desempenho_avaliacao_id IN (?)',
+    [linhas.map((l) => l.id)]
   );
 
-  const questaoIdsPorAvaliacao = new Map();
-  for (const questao of questoes) {
-    const lista = questaoIdsPorAvaliacao.get(questao.avaliacao_id) || [];
-    lista.push(questao.id);
-    questaoIdsPorAvaliacao.set(questao.avaliacao_id, lista);
+  const questoesPorAvaliacao = new Map();
+  for (const q of questoes) {
+    questoesPorAvaliacao.set(q.avaliacao_id, [...(questoesPorAvaliacao.get(q.avaliacao_id) || []), q.id]);
   }
-  const acertoPorDesempenhoQuestao = new Map();
-  for (const detalhe of detalhes) {
-    acertoPorDesempenhoQuestao.set(`${detalhe.desempenho_avaliacao_id}:${detalhe.questao_id}`, Boolean(detalhe.acertou));
-  }
+  const acertou = new Set(detalhes.filter((d) => d.acertou).map((d) => `${d.desempenho_avaliacao_id}:${d.questao_id}`));
 
-  return linhas.map((linha) => {
-    const idsQuestoes = questaoIdsPorAvaliacao.get(linha.avaliacao_id) || [];
-    const respostas = idsQuestoes.map((questaoId) => acertoPorDesempenhoQuestao.get(`${linha.id}:${questaoId}`) || false);
-    return normalizarCabecalho(linha, respostas);
-  });
+  return linhas.map((linha) => ({
+    ...linha,
+    respostas: (questoesPorAvaliacao.get(linha.avaliacao_id) || []).map((questaoId) => acertou.has(`${linha.id}:${questaoId}`)),
+  }));
 }
 
-async function buscarNormalizado(conexao, id) {
-  const [linhas] = await conexao.query('SELECT * FROM desempenho_avaliacao WHERE id = ?', [id]);
-  if (!linhas[0]) return null;
-  const [resultado] = await normalizarLote(conexao, linhas);
-  return resultado;
-}
-
-// Escopa por instituicao (via avaliacoes -> turmas) para quem nao e ADMIN.
-function filtroInstituicao(req) {
+// Restringe desempenho_avaliacao a escola do usuario (sem filtro para o ADMIN).
+function escopo(req) {
   if (req.usuario.role === 'ADMIN') return { sql: '', valores: [] };
-  return { sql: 't.instituicao_id = ?', valores: [req.usuario.instituicaoId] };
+  return { sql: ` AND da.avaliacao_id IN (${ESCOPO.avaliacoes})`, valores: [req.usuario.instituicaoId] };
 }
 
+// GET /desempenhos?avaliacao_id=&aluno_id=
 const listar = assincrono(async (req, res) => {
+  const { sql, valores } = escopo(req);
   const filtros = [];
-  const valores = [];
-  if (req.query.avaliacao_id) { filtros.push('da.avaliacao_id = ?'); valores.push(req.query.avaliacao_id); }
-  if (req.query.aluno_id) { filtros.push('da.aluno_id = ?'); valores.push(req.query.aluno_id); }
-  const escopo = filtroInstituicao(req);
-  if (escopo.sql) filtros.push(escopo.sql);
-  valores.push(...escopo.valores);
-  const onde = filtros.length ? `WHERE ${filtros.join(' AND ')}` : '';
+  const parametros = [];
+  for (const campo of ['avaliacao_id', 'aluno_id']) {
+    if (req.query[campo]) { filtros.push(` AND da.${campo} = ?`); parametros.push(req.query[campo]); }
+  }
   const [linhas] = await pool.query(
-    `SELECT da.*
-       FROM desempenho_avaliacao da
-       JOIN avaliacoes a ON a.id = da.avaliacao_id
-       JOIN turmas t ON t.id = a.turma_id
-      ${onde} ORDER BY da.id`,
-    valores
+    `SELECT da.* FROM desempenho_avaliacao da WHERE 1 = 1${filtros.join('')}${sql} ORDER BY da.id`,
+    [...parametros, ...valores]
   );
-  return ok(res, await normalizarLote(pool, linhas));
+  return ok(res, await anexarRespostas(pool, linhas));
 });
 
 const obter = assincrono(async (req, res) => {
-  const escopo = filtroInstituicao(req);
-  const filtros = ['da.id = ?'];
-  if (escopo.sql) filtros.push(escopo.sql);
-  const valores = [req.params.id, ...escopo.valores];
-  const [linhas] = await pool.query(
-    `SELECT da.*
-       FROM desempenho_avaliacao da
-       JOIN avaliacoes a ON a.id = da.avaliacao_id
-       JOIN turmas t ON t.id = a.turma_id
-      WHERE ${filtros.join(' AND ')}`,
-    valores
-  );
+  const { sql, valores } = escopo(req);
+  const [linhas] = await pool.query(`SELECT da.* FROM desempenho_avaliacao da WHERE da.id = ?${sql}`, [req.params.id, ...valores]);
   if (!linhas[0]) return erro(res, 'Desempenho nao encontrado.', 404);
-  const [resultado] = await normalizarLote(pool, linhas);
-  return ok(res, resultado);
+  return ok(res, (await anexarRespostas(pool, linhas))[0]);
 });
 
+/**
+ * POST /desempenhos — lanca (ou atualiza) a nota de um aluno numa avaliacao.
+ * Corpo: { avaliacao_id, aluno_id, nota_numerica?, mencao?, faltas?, status?, observacao_geral?,
+ *          respostas?: [true, false, ...] } — respostas na ordem das questoes; o % de acerto e calculado.
+ */
 const salvar = assincrono(async (req, res) => {
-  const avaliacaoId = req.body.avaliacao_id ?? req.body.avaliacaoId;
-  const alunoId = req.body.aluno_id ?? req.body.alunoId;
-  const notaNumerica = numeroOuNulo(req.body.nota_numerica ?? req.body.notaManual);
-  const mencao = req.body.mencao || null;
+  const { avaliacao_id: avaliacaoId, aluno_id: alunoId } = req.body;
+  const notaNumerica = numeroOuNulo(req.body.nota_numerica);
   const faltas = Number(req.body.faltas || 0);
   const status = req.body.status || 'CONCLUIDO';
-  const observacaoGeral = req.body.observacao_geral ?? req.body.observacao ?? null;
   const respostas = Array.isArray(req.body.respostas) ? req.body.respostas : null;
-  const questoesRecebidas = Array.isArray(req.body.questoes) ? req.body.questoes : null;
 
   if (!avaliacaoId || !alunoId) return erro(res, 'Informe avaliacao_id e aluno_id.', 400);
-  if (notaNumerica !== null && (notaNumerica < 0 || notaNumerica > 10)) {
-    return erro(res, 'A nota deve estar entre 0 e 10.', 400);
-  }
+  if (notaNumerica !== null && (notaNumerica < 0 || notaNumerica > 10)) return erro(res, 'A nota deve estar entre 0 e 10.', 400);
   if (!Number.isInteger(faltas) || faltas < 0) return erro(res, 'Faltas deve ser um inteiro nao negativo.', 400);
+  if (!STATUS_VALIDOS.includes(status)) return erro(res, `Status invalido (use ${STATUS_VALIDOS.join(', ')}).`, 400);
+
+  const ehAdmin = req.usuario.role === 'ADMIN';
+  const [[avaliacao]] = await pool.query(
+    `SELECT id FROM avaliacoes WHERE id = ?${ehAdmin ? '' : ` AND id IN (${ESCOPO.avaliacoes})`}`,
+    ehAdmin ? [avaliacaoId] : [avaliacaoId, req.usuario.instituicaoId]
+  );
+  if (!avaliacao) return erro(res, 'Avaliacao nao encontrada.', 404);
+  const [[aluno]] = await pool.query(
+    `SELECT id FROM alunos WHERE id = ? AND ativo = 1${ehAdmin ? '' : ' AND instituicao_id = ?'}`,
+    ehAdmin ? [alunoId] : [alunoId, req.usuario.instituicaoId]
+  );
+  if (!aluno) return erro(res, 'Aluno nao encontrado.', 404);
+
+  // Certo/errado por questao, casado com as questoes da avaliacao na ordem.
+  let detalhes = null;
+  let percentualAcerto = null;
+  if (respostas) {
+    const [questoes] = await pool.query('SELECT id FROM questoes WHERE avaliacao_id = ? ORDER BY ordem, id', [avaliacaoId]);
+    detalhes = questoes.map((q, i) => [q.id, respostas[i] ? 1 : 0]);
+    if (detalhes.length) {
+      const acertos = detalhes.filter(([, certo]) => certo).length;
+      percentualAcerto = Number(((acertos / detalhes.length) * 100).toFixed(2));
+    }
+  }
 
   const conexao = await pool.getConnection();
   try {
     await conexao.beginTransaction();
-
-    const [avaliacao] = await conexao.query('SELECT id FROM avaliacoes WHERE id = ?', [avaliacaoId]);
-    if (!avaliacao[0]) {
-      await conexao.rollback();
-      return erro(res, 'Avaliacao nao encontrada.', 404);
-    }
-    const [aluno] = await conexao.query('SELECT id FROM alunos WHERE id = ? AND ativo = 1', [alunoId]);
-    if (!aluno[0]) {
-      await conexao.rollback();
-      return erro(res, 'Aluno nao encontrado.', 404);
-    }
-
-    let detalhes = questoesRecebidas;
-    if (respostas) {
-      const [questoesDaAvaliacao] = await conexao.query(
-        'SELECT id FROM questoes WHERE avaliacao_id = ? ORDER BY ordem, id',
-        [avaliacaoId]
-      );
-      detalhes = questoesDaAvaliacao.map((questao, indice) => ({
-        questao_id: questao.id,
-        acertou: Boolean(respostas[indice]),
-      }));
-    }
-
-    let percentualAcerto = numeroOuNulo(req.body.percentual_acerto ?? req.body.percentualAcerto);
-    if (detalhes && detalhes.length) {
-      const acertos = detalhes.filter((item) => Boolean(item.acertou)).length;
-      percentualAcerto = Number(((acertos / detalhes.length) * 100).toFixed(2));
-    }
-
     await conexao.query(
       `INSERT INTO desempenho_avaliacao
          (avaliacao_id, aluno_id, percentual_acerto, nota_numerica, mencao, faltas, status, observacao_geral)
        VALUES (?,?,?,?,?,?,?,?)
        ON DUPLICATE KEY UPDATE
-         percentual_acerto = VALUES(percentual_acerto),
-         nota_numerica = VALUES(nota_numerica),
-         mencao = VALUES(mencao),
-         faltas = VALUES(faltas),
-         status = VALUES(status),
+         percentual_acerto = VALUES(percentual_acerto), nota_numerica = VALUES(nota_numerica),
+         mencao = VALUES(mencao), faltas = VALUES(faltas), status = VALUES(status),
          observacao_geral = VALUES(observacao_geral)`,
-      [avaliacaoId, alunoId, percentualAcerto, notaNumerica, mencao, faltas, status, observacaoGeral]
+      [avaliacaoId, alunoId, percentualAcerto, notaNumerica, req.body.mencao || null, faltas, status, req.body.observacao_geral ?? null]
     );
-
-    const [linhas] = await conexao.query(
+    const [[{ id }]] = await conexao.query(
       'SELECT id FROM desempenho_avaliacao WHERE avaliacao_id = ? AND aluno_id = ?',
       [avaliacaoId, alunoId]
     );
-    const desempenhoId = linhas[0].id;
-
     if (detalhes) {
-      await conexao.query('DELETE FROM desempenho_questao WHERE desempenho_avaliacao_id = ?', [desempenhoId]);
-      for (const questao of detalhes) {
-        const questaoId = questao.questao_id ?? questao.questaoId;
-        if (!questaoId) continue;
+      await conexao.query('DELETE FROM desempenho_questao WHERE desempenho_avaliacao_id = ?', [id]);
+      if (detalhes.length) {
         await conexao.query(
-          `INSERT INTO desempenho_questao
-             (desempenho_avaliacao_id, questao_id, acertou, pontuacao, comentario)
-           VALUES (?,?,?,?,?)`,
-          [
-            desempenhoId,
-            questaoId,
-            questao.acertou ? 1 : 0,
-            numeroOuNulo(questao.pontuacao),
-            questao.comentario || null,
-          ]
+          'INSERT INTO desempenho_questao (desempenho_avaliacao_id, questao_id, acertou) VALUES ?',
+          [detalhes.map(([questaoId, certo]) => [id, questaoId, certo])]
         );
       }
     }
-
     await conexao.commit();
-    return ok(res, await buscarNormalizado(pool, desempenhoId), 201);
+
+    const [linhas] = await pool.query('SELECT * FROM desempenho_avaliacao WHERE id = ?', [id]);
+    return ok(res, (await anexarRespostas(pool, linhas))[0], 201);
   } catch (e) {
     await conexao.rollback();
     throw e;
@@ -206,26 +139,13 @@ const salvar = assincrono(async (req, res) => {
   }
 });
 
-const atualizar = assincrono(async (req, res) => {
-  const atual = await buscarNormalizado(pool, req.params.id);
-  if (!atual) return erro(res, 'Desempenho nao encontrado.', 404);
-  req.body.avaliacao_id = atual.avaliacaoId;
-  req.body.aluno_id = atual.alunoId;
-  return salvar(req, res, () => {});
-});
-
 const remover = assincrono(async (req, res) => {
-  const [resultado] = await pool.query('DELETE FROM desempenho_avaliacao WHERE id = ?', [req.params.id]);
+  const { sql, valores } = escopo(req);
+  const [resultado] = await pool.query(
+    `DELETE da FROM desempenho_avaliacao da WHERE da.id = ?${sql}`, [req.params.id, ...valores]
+  );
   if (!resultado.affectedRows) return erro(res, 'Desempenho nao encontrado.', 404);
   return ok(res, { removido: true });
 });
 
-const historico = assincrono(async (req, res) => {
-  const [linhas] = await pool.query(
-    'SELECT * FROM vw_historico_desempenho WHERE aluno_id = ? ORDER BY data_aplicacao DESC',
-    [req.params.alunoId]
-  );
-  return ok(res, linhas);
-});
-
-module.exports = { listar, obter, salvar, atualizar, remover, historico };
+module.exports = { listar, obter, salvar, remover, anexarRespostas };
