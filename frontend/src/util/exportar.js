@@ -1,6 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { Platform } from 'react-native';
 import { formatarData, hojeISO } from './datas';
 
 /**
@@ -94,6 +95,7 @@ function nomeDeArquivo(base, extensao) {
  * Lança erro se o aparelho não permitir compartilhar.
  */
 export async function exportarTabelas(tabelas, { formato, titulo, subtitulo }) {
+  if (Platform.OS === 'web') return baixarNoNavegador(tabelas, { formato, titulo, subtitulo });
   if (!(await Sharing.isAvailableAsync())) {
     throw new Error('Este aparelho não permite compartilhar arquivos.');
   }
@@ -111,7 +113,33 @@ export async function exportarTabelas(tabelas, { formato, titulo, subtitulo }) {
   await Sharing.shareAsync(destino.uri, { ...MIME[formato], dialogTitle: titulo });
 }
 
+// Navegador (plano B): sem sistema de arquivos nem folha de compartilhamento. CSV/JSON viram
+// download direto; o PDF abre a impressão do navegador (escolher "Salvar como PDF").
+async function baixarNoNavegador(tabelas, { formato, titulo, subtitulo }) {
+  if (formato === 'pdf') return imprimirTabelas(tabelas, { titulo, subtitulo });
+  const conteudo = formato === 'csv' ? gerarCsv(tabelas) : gerarJson(tabelas);
+  const url = URL.createObjectURL(new Blob([conteudo], { type: MIME[formato].mimeType }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = nomeDeArquivo(titulo, formato);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 // Abre a visualização de impressão do sistema (impressora ou "Salvar como PDF").
 export async function imprimirTabelas(tabelas, { titulo, subtitulo }) {
-  await Print.printAsync({ html: gerarHtml(tabelas, { titulo, subtitulo }) });
+  const html = gerarHtml(tabelas, { titulo, subtitulo });
+  if (Platform.OS !== 'web') {
+    await Print.printAsync({ html });
+    return;
+  }
+  // Na web o expo-print imprimiria a tela do app, não o relatório: imprime um iframe oculto.
+  const quadro = document.createElement('iframe');
+  quadro.style.cssText = 'position:fixed;width:0;height:0;border:0;';
+  quadro.onload = () => {
+    quadro.contentWindow.print();
+    setTimeout(() => quadro.remove(), 1000);
+  };
+  quadro.srcdoc = html;
+  document.body.appendChild(quadro);
 }

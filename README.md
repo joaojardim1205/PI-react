@@ -39,23 +39,24 @@ O projeto tem duas partes, instaladas e executadas separadamente:
 **Todos os perfis**
 - Trocar a própria senha e ajustar as preferências do aparelho.
 - **Exportar** boletim, notas, chamada, avaliações, diário, alunos, turmas e professores em PDF, planilha (CSV, abre no Excel) ou JSON, pela folha de compartilhamento do celular.
-- Configurar o endereço do servidor na tela de login.
 
 
 ## 1. Pré-requisitos
 
 No computador:
 
-- **Node.js 20.19 ou mais recente** — recomendado o 22 LTS (`node -v` para conferir) — <https://nodejs.org>
+- **Node.js 22.13 ou mais recente** — recomendado o 24 LTS (`node -v` para conferir) — <https://nodejs.org>.
+  O Node 20 não funciona mais com o SDK 58 do Expo.
 - **MySQL 8** (ou MariaDB 10.6+) rodando — pode ser o MySQL Server instalado junto com o MySQL Workbench.
   Anote o usuário e a senha do MySQL.
 
 No celular:
 
-- App **Expo Go** compatível com o **SDK 54** (é o SDK usado por este projeto).
-  - **iPhone:** o Expo Go da App Store funciona.
-  - **Android:** se o Expo Go da Play Store reclamar de versão ("Project is incompatible with
-    this version of Expo Go"), instale o Expo Go do SDK 54 em <https://expo.dev/go>.
+- App **Expo Go** compatível com o **SDK 58** (é o SDK usado por este projeto).
+  - **iPhone** e **Android:** o Expo Go atual da App Store / Play Store funciona — atualize o app
+    se ele já estiver instalado.
+  - Se o Expo Go reclamar de versão ("Project is incompatible with this version of Expo Go"),
+    instale o Expo Go do SDK 58 em <https://expo.dev/go>.
 - O celular e o computador precisam estar **na mesma rede Wi-Fi**.
 
 ## 2. Backend (API + banco)
@@ -99,10 +100,25 @@ Vai aparecer um **QR code** no terminal:
 - **Android:** abra o Expo Go e use "Scan QR code".
 - **iPhone:** aponte a câmera para o QR code e toque no link do Expo Go.
 
-O app descobre sozinho o endereço da API (o IP do computador, porta 3333). Se a tela de login
-avisar que não encontrou o servidor, toque em **"Servidor: ..."** no rodapé do login e digite o
-IP do computador com a porta, por exemplo `192.168.0.10:3333`.
+O app descobre sozinho o endereço da API (o IP do computador, porta 3333). Se o login avisar
+que não conseguiu conectar, inicie o Expo informando o endereço da API, por exemplo
+`EXPO_PUBLIC_API_URL=http://192.168.0.10:3333 npm start` (ou coloque essa linha em `frontend/.env`).
 (Para descobrir o IP: `ipconfig` no Windows; `ip addr` no Linux; Ajustes › Wi-Fi no macOS.)
+
+### Plano B: abrir no navegador
+
+Se o Expo Go não funcionar (rede bloqueada, celular incompatível...), o app também abre no
+navegador do computador, com a API rodando:
+
+```bash
+cd frontend
+npm run web        # ou aperte "w" no terminal do npm start
+```
+
+Abre em <http://localhost:8081>. Para ficar com cara de celular, use o modo de dispositivo do
+navegador (F12 › ícone de celular). Diferenças em relação ao celular: o calendário é o do
+navegador, e exportar CSV/JSON baixa o arquivo direto; PDF abre a impressão do navegador
+(escolha "Salvar como PDF").
 
 ## 4. Logins de exemplo
 
@@ -146,9 +162,13 @@ O detalhamento das funções de cada perfil está em [`docs/funcionalidades-por-
 |---|---|
 | `npm run db:setup` → "Access denied" | Usuário/senha do MySQL errados no `backend/.env`. |
 | `db:setup` → "ECONNREFUSED" | O MySQL não está rodando, ou a porta (`DB_PORTA`) está errada. |
-| Login: "não foi possível conectar ao servidor" | A API está rodando? O celular está no mesmo Wi-Fi? Confira o endereço em "Servidor: ..." no login. No **Windows**, libere o Node.js no Firewall (redes privadas) ou a porta 3333. |
+| Login: "não foi possível conectar ao servidor" | A API está rodando? O celular está no mesmo Wi-Fi? Se preciso, informe o endereço com `EXPO_PUBLIC_API_URL` (veja acima). No **Windows**, libere o Node.js no Firewall (redes privadas) ou a porta 3333. |
 | A API responde "Sem conexão com o banco de dados" | Rode `npm run db:setup` e confira o `.env`. |
-| Expo Go: "incompatible with this version of Expo Go" | Instale o Expo Go do SDK 54 (<https://expo.dev/go>). |
+| Expo Go: "incompatible with this version of Expo Go" | Atualize o Expo Go na loja ou instale o do SDK 58 (<https://expo.dev/go>). |
+| "Web Bundling failed" / "react-native-web is not installed" | Rode `npm install` dentro de `frontend` (as dependências da versão web ficaram faltando). |
+| Navegador: login diz que não encontrou o servidor | A API está rodando? Se o `.env` do backend define `CORS_ORIGEM`, ele precisa permitir `http://localhost:8081` (ou deixe vazio para liberar tudo). |
+| `npm start` → "Unsupported engine" / erro do Metro | Node.js antigo: o SDK 58 exige Node 22.13+ (recomendado 24 LTS). |
+| `npm install` falha no frontend depois de atualizar o projeto | Apague `frontend/node_modules` e rode `npm install` de novo (sobras do SDK anterior). |
 | QR code não abre / fica carregando | Rede da escola/empresa pode bloquear conexões entre aparelhos; tente outro Wi-Fi ou o roteador do celular. |
 | Quero voltar aos dados iniciais | `cd backend && npm run db:setup` (apaga tudo e recria). |
 

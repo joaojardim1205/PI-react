@@ -1,42 +1,25 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 const PORTA_API = 3333;
 const CHAVE_TOKEN = 'easyclass:token';
-const CHAVE_SERVIDOR = 'easyclass:servidor';
 
 /**
  * No Expo Go o app roda no celular, então "localhost" é o próprio celular.
  * O Expo informa o IP do computador que serve o bundle (hostUri = "192.168.0.10:8081");
  * a API roda nesse mesmo computador, só que na porta 3333.
- * Ordem: endereço salvo pelo usuário > EXPO_PUBLIC_API_URL > IP do Expo > emulador Android.
+ * No navegador (plano B, `npm run web`) a API está na mesma máquina que serviu a página.
+ * Ordem: EXPO_PUBLIC_API_URL > IP do Expo (ou da página, na web) > emulador Android.
  */
-function urlDetectada() {
+function urlDaApi() {
   if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
+  if (Platform.OS === 'web') return `http://${window.location.hostname}:${PORTA_API}`;
   const host = (Constants.expoConfig?.hostUri || '').split(':')[0];
   return host ? `http://${host}:${PORTA_API}` : `http://10.0.2.2:${PORTA_API}`;
 }
 
 let tokenEmMemoria = null;
-let servidorPersonalizado; // undefined = ainda não lido do armazenamento
-
-export async function obterUrlServidor() {
-  if (servidorPersonalizado === undefined) {
-    servidorPersonalizado = await AsyncStorage.getItem(CHAVE_SERVIDOR);
-  }
-  return servidorPersonalizado || urlDetectada();
-}
-
-// Salva um endereço manual (ex.: "192.168.0.10:3333"); vazio volta à detecção automática.
-export async function definirUrlServidor(endereco) {
-  let url = String(endereco || '').trim().replace(/\/+$/, '');
-  if (url && !/^https?:\/\//.test(url)) url = `http://${url}`;
-  if (url && !/:\d+$/.test(url)) url = `${url}:${PORTA_API}`;
-  servidorPersonalizado = url || null;
-  if (url) await AsyncStorage.setItem(CHAVE_SERVIDOR, url);
-  else await AsyncStorage.removeItem(CHAVE_SERVIDOR);
-  return obterUrlServidor();
-}
 
 export async function definirToken(token) {
   tokenEmMemoria = token || null;
@@ -55,7 +38,8 @@ export async function obterToken() {
  * @throws Error com .status (resposta HTTP de erro) ou .semConexao (falha de rede).
  */
 export async function requisitar(caminho, opcoes = {}) {
-  const [token, base] = await Promise.all([obterToken(), obterUrlServidor()]);
+  const token = await obterToken();
+  const base = urlDaApi();
   const cabecalhos = { 'Content-Type': 'application/json', ...(opcoes.headers || {}) };
   if (token) cabecalhos.Authorization = `Bearer ${token}`;
 
@@ -70,7 +54,7 @@ export async function requisitar(caminho, opcoes = {}) {
       signal: controle.signal,
     });
   } catch (e) {
-    const erro = new Error(`Não foi possível conectar ao servidor (${base}).`);
+    const erro = new Error('Sem conexão. Verifique sua internet e tente novamente.');
     erro.semConexao = true;
     throw erro;
   } finally {

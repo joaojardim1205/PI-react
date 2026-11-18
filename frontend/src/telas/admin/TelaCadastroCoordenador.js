@@ -12,7 +12,7 @@ export default function TelaCadastroCoordenador() {
 
   return (
     <TelaCadastro
-      titulo="Coordenação"
+      titulo="Coordenadores"
       nomeItem="Coordenador"
       icone="shield-checkmark-outline"
       itens={coordenadores}

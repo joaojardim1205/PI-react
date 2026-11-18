@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Cores, Espaco, Raio, comAlfa } from '../../estilos/tema';
+import { Cores, Espaco, Raio, comAlfa, corPorPapel } from '../../estilos/tema';
 import { useAutenticacao } from '../../contextos/ContextoAutenticacao';
 import { useDados, useTurmasDoUsuario } from '../../contextos/ContextoDados';
 import { useToast } from '../../contextos/ContextoToast';
@@ -16,11 +16,14 @@ import Botao from '../../componentes/Botao';
 import Campo from '../../componentes/Campo';
 import ModalFormulario from '../../componentes/ModalFormulario';
 import FormularioAvaliacao from '../../componentes/FormularioAvaliacao';
+import BannerPainel from '../../componentes/BannerPainel';
+import Atalhos from '../../componentes/Atalhos';
 import { idsIguais } from '../../util/ids';
+import { FUNCOES } from '../../util/funcoes';
 
 /**
- * Início do professor: o que precisa de atenção hoje (chamada, correções,
- * avaliações chegando) e acesso direto às turmas.
+ * Início do professor: resumo do dia, atalhos para as funções, as turmas
+ * (chamada e boletim) e o que precisa de atenção (correções, avaliações chegando).
  */
 export default function TelaInicioProfessor() {
   const router = useRouter();
@@ -67,6 +70,12 @@ export default function TelaInicioProfessor() {
 
   const nomeTurma = (id) => turmas.find((t) => idsIguais(t.id, id))?.nome || '';
   const primeiroNome = usuario?.nome?.split(' ')[0] || '';
+  const chamadasPendentes = turmas.filter((t) => !resumo.chamadaFeita(t.id)).length;
+  const pendencias = [
+    chamadasPendentes && `${chamadasPendentes} chamada(s) para hoje`,
+    resumo.correcoesPendentes && `${resumo.correcoesPendentes} nota(s) a lançar`,
+  ].filter(Boolean);
+  const ir = (funcao, extra) => ({ ...funcao, ...extra, aoPressionar: () => router.navigate(funcao.rota) });
 
   const criarTurma = async () => {
     if (!novaTurma?.nome?.trim()) return;
@@ -85,15 +94,35 @@ export default function TelaInicioProfessor() {
 
   return (
     <Tela
-      titulo={`Olá, ${primeiroNome}!`}
+      titulo="Início"
       subtitulo={formatarDataCurta(hoje).replace(/^./, (c) => c.toUpperCase())}
       acoes={[{ icone: 'add', rotulo: 'Nova avaliação', aoPressionar: () => setNovaAvaliacao(true) }]}
+      logo
     >
+      <BannerPainel
+        papel="professor"
+        cor={corPorPapel(usuario?.papel)}
+        titulo={`Olá, ${primeiroNome}!`}
+        mensagem={pendencias.length ? `Hoje: ${pendencias.join(' · ')}.` : 'Tudo em dia por aqui. Boa aula!'}
+      />
+
       <GradeEstatisticas>
         <Estatistica icone="easel-outline" valor={turmas.length} rotulo="Turmas" />
         <Estatistica icone="people-outline" valor={resumo.totalAlunos} rotulo="Alunos" cor={Cores.azul} />
         <Estatistica icone="create-outline" valor={resumo.correcoesPendentes} rotulo="A corrigir" cor={resumo.correcoesPendentes ? Cores.alerta : Cores.sucesso} />
       </GradeEstatisticas>
+
+      <Secao titulo="Acesso rápido" />
+      <Atalhos
+        itens={[
+          { titulo: 'Nova avaliação', icone: 'add-circle', cor: Cores.verde, aoPressionar: () => setNovaAvaliacao(true) },
+          ir(FUNCOES.agenda, { contador: resumo.proximas.length || undefined, rotuloContador: 'avaliação(ões) em breve' }),
+          ir(FUNCOES.meusAlunos),
+          ir(FUNCOES.reguaProfessor),
+          ir(FUNCOES.colegas),
+          ir(FUNCOES.exportar, { titulo: 'Exportar' }),
+        ]}
+      />
 
       <Secao titulo="Minhas turmas" acao="+ Nova" aoPressionarAcao={() => setNovaTurma({ nome: '', serie: '', periodo: '' })} />
       {turmas.length === 0 ? (
@@ -106,8 +135,13 @@ export default function TelaInicioProfessor() {
       ) : turmas.map((turma) => {
         const feita = resumo.chamadaFeita(turma.id);
         return (
-          <Cartao key={turma.id} aoPressionar={() => router.navigate(`/professor/turma/${turma.id}`)} acessivel={turma.nome}>
-            <View style={e.turmaTopo}>
+          <Cartao key={turma.id}>
+            <Pressable
+              style={({ pressed }) => [e.turmaTopo, pressed && e.pressionado]}
+              onPress={() => router.navigate(`/professor/turma/${turma.id}`)}
+              accessibilityRole="button"
+              accessibilityLabel={turma.nome}
+            >
               <View style={{ flex: 1 }}>
                 <Text style={e.turmaNome}>{turma.nome}</Text>
                 <Text style={e.turmaInfo}>
@@ -115,7 +149,7 @@ export default function TelaInicioProfessor() {
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={Cores.textoFraco} />
-            </View>
+            </Pressable>
             <View style={e.turmaAcoes}>
               <Botao
                 compacto
@@ -194,6 +228,7 @@ export default function TelaInicioProfessor() {
 
 const e = StyleSheet.create({
   turmaTopo: { flexDirection: 'row', alignItems: 'center' },
+  pressionado: { opacity: 0.6 },
   turmaNome: { fontSize: 18, fontWeight: '800', color: Cores.texto },
   turmaInfo: { fontSize: 13, color: Cores.textoClaro, marginTop: 2 },
   turmaAcoes: { flexDirection: 'row', gap: Espaco.sm, marginTop: Espaco.md },

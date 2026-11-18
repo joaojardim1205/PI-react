@@ -2,36 +2,40 @@
 // Toda tela/componente deve usar estes tokens em vez de valores soltos.
 
 export const Cores = {
-  primaria:      '#2B4A49',   // verde-petróleo — identidade da marca
-  primariaClara: '#3C6463',
-  primariaSuave: '#E3ECEB',   // fundo de destaques da marca
+  primaria:      '#0B7D72',   // verde-água — identidade da marca (texto branco por cima: 5:1)
+  primariaClara: '#16B3A3',
+  primariaSuave: '#DDF3F0',   // fundo de destaques da marca
 
-  azul:     '#3D8FCB',
-  amarelo:  '#E8B90C',
-  coral:    '#E0604F',
-  verde:    '#3FA66B',
-  roxo:     '#7B6BD6',
-  laranja:  '#E8843A',
+  azul:     '#3478F6',
+  amarelo:  '#F2B705',
+  coral:    '#F0605D',
+  verde:    '#1F9A57',
+  roxo:     '#7C5CE0',
+  laranja:  '#DB6B1E',
+  rosa:     '#E0508A',
+  ciano:    '#0D8DAD',
 
-  fundo:       '#F3F5F5',     // fundo das telas
+  fundo:       '#F3F6FA',     // fundo das telas
   superficie:  '#FFFFFF',     // cartões, folhas, campos
-  fundoInput:  '#F1F3F3',
-  texto:       '#16201F',
-  textoClaro:  '#62706F',
-  textoFraco:  '#94A09F',
-  borda:       '#DCE2E2',
-  bordaSuave:  '#ECEFEF',
+  fundoInput:  '#F1F4F8',
+  texto:       '#16202B',
+  textoClaro:  '#5F6B7A',
+  textoFraco:  '#94A0AE',
+  borda:       '#DCE3EB',
+  bordaSuave:  '#ECF0F4',
 
-  sucesso: '#3FA66B',
-  alerta:  '#E8843A',
+  sucesso: '#2FB36D',
+  alerta:  '#E8842A',
   perigo:  '#D9534F',
   branco:  '#FFFFFF',
-  sobreposicao: 'rgba(10, 20, 20, 0.45)',
+  sobreposicao: 'rgba(10, 20, 30, 0.45)',
 
+  // Cada perfil tem sua cor: cabeçalhos, abas, banners e botões da área usam ela.
+  // Todas têm contraste AA (≥ 4,5:1) com texto branco — mantenha isso ao trocar.
   papel: {
-    professor:   '#2B4A49',   // verde-petróleo
-    coordenacao: '#7A2E3A',   // vinho
-    admin:       '#7A6118',   // âmbar escuro
+    professor:   '#0B7D72',   // verde-água
+    coordenacao: '#6C4AD0',   // violeta
+    admin:       '#BF5512',   // laranja
   },
 };
 

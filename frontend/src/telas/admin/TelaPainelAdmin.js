@@ -13,9 +13,16 @@ import Avatar from '../../componentes/Avatar';
 import Estatistica, { GradeEstatisticas } from '../../componentes/Estatistica';
 import EstadoVazio from '../../componentes/EstadoVazio';
 import LinhaLista from '../../componentes/LinhaLista';
+import BannerPainel from '../../componentes/BannerPainel';
+import Atalhos from '../../componentes/Atalhos';
 import { idsIguais } from '../../util/ids';
+import { FUNCOES } from '../../util/funcoes';
 
-// Visão da rede: totais e comparação entre escolas (média e frequência).
+/**
+ * Visão da rede: totais, atalhos da administração e de TODAS as funções da
+ * coordenação (a administração entra na área /coordenacao com acesso a todas as
+ * escolas) e comparação entre escolas (média e frequência).
+ */
 export default function TelaPainelAdmin() {
   const router = useRouter();
   const { usuario } = useAutenticacao();
@@ -40,9 +47,17 @@ export default function TelaPainelAdmin() {
   }), [instituicoes, turmas, alunos, avaliacoes, resultados, frequencias, professores, coordenadores]);
 
   const semCoordenacao = escolas.filter((x) => !x.coordenadores);
+  const ir = (funcao, extra) => ({ ...funcao, ...extra, aoPressionar: () => router.navigate(funcao.rota) });
 
   return (
-    <Tela titulo="Rede de ensino" subtitulo={`Olá, ${usuario?.nome?.split(' ')[0]}`}>
+    <Tela titulo="Rede de ensino" subtitulo="Administração" logo>
+      <BannerPainel
+        papel="admin"
+        cor={cor}
+        titulo={`Olá, ${usuario?.nome?.split(' ')[0] || ''}!`}
+        mensagem={`${instituicoes.length} escola(s) e ${turmas.filter((t) => t.ativa).length} turma(s) ativas na rede.`}
+      />
+
       <GradeEstatisticas>
         <Estatistica icone="business-outline" valor={instituicoes.length} rotulo="Escolas" cor={cor} />
         <Estatistica icone="people-outline" valor={professores.length} rotulo="Professores" cor={Cores.primaria} />
@@ -58,6 +73,28 @@ export default function TelaPainelAdmin() {
           aoPressionar={() => router.navigate('/admin/coordenadores')}
         />
       ) : null}
+
+      <Secao titulo="Administração da rede" />
+      <Atalhos
+        itens={[
+          ir(FUNCOES.escolas),
+          ir(FUNCOES.coordenadores),
+          ir(FUNCOES.exportar, { titulo: 'Exportar' }),
+        ]}
+      />
+
+      <Secao titulo="Funções da coordenação" />
+      <Text style={e.explicacao}>Tudo o que a coordenação faz, com acesso a todas as escolas da rede.</Text>
+      <Atalhos
+        itens={[
+          ir(FUNCOES.painelEscola, { titulo: 'Painel e alertas' }),
+          ir(FUNCOES.turmas),
+          ir(FUNCOES.alunos),
+          ir(FUNCOES.professores),
+          ir(FUNCOES.disciplinas),
+          ir(FUNCOES.reguaEscola),
+        ]}
+      />
 
       <Secao titulo="Escolas" acao="Gerenciar" aoPressionarAcao={() => router.navigate('/admin/instituicoes')} />
       {escolas.length === 0 ? (
@@ -87,19 +124,12 @@ export default function TelaPainelAdmin() {
           </View>
         </Cartao>
       ))}
-
-      <Secao titulo="Gestão escolar" />
-      <LinhaLista
-        icone="grid-outline"
-        titulo="Ferramentas da coordenação"
-        subtitulo="Turmas, alunos, professores, boletins e alertas de todas as escolas"
-        aoPressionar={() => router.navigate('/coordenacao/painel')}
-      />
     </Tela>
   );
 }
 
 const e = StyleSheet.create({
+  explicacao: { fontSize: 13, color: Cores.textoClaro, marginTop: -Espaco.xs },
   topo: { flexDirection: 'row', alignItems: 'center', gap: Espaco.md },
   nome: { fontSize: 17, fontWeight: '800', color: Cores.texto },
   info: { fontSize: 13, color: Cores.textoClaro, marginTop: 2 },

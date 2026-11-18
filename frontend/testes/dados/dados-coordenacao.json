@@ -1,0 +1,1076 @@
+{
+ "instituicoes": [
+  {
+   "id": 1,
+   "nome": "Easy Class Escola Modelo",
+   "cnpj": null,
+   "endereco": "Novo Hamburgo, RS",
+   "telefone": null,
+   "email": "contato@easyclass.com",
+   "cor": "#2B4A49"
+  }
+ ],
+ "professores": [
+  {
+   "id": 6,
+   "instituicao_id": 1,
+   "nome": "Bruno Carvalho",
+   "email": "bruno.carvalho@easyclass.com",
+   "disciplina": "História"
+  },
+  {
+   "id": 5,
+   "instituicao_id": 1,
+   "nome": "Camila Nogueira",
+   "email": "camila.nogueira@easyclass.com",
+   "disciplina": "Ciências"
+  },
+  {
+   "id": 3,
+   "instituicao_id": 1,
+   "nome": "Mariana Duarte",
+   "email": "professor@easyclass.com",
+   "disciplina": "Português"
+  },
+  {
+   "id": 4,
+   "instituicao_id": 1,
+   "nome": "Rafael Souza",
+   "email": "rafael.souza@easyclass.com",
+   "disciplina": "Matemática"
+  }
+ ],
+ "coordenadores": [],
+ "disciplinas": [
+  {
+   "id": 3,
+   "instituicao_id": 1,
+   "nome": "Ciências",
+   "descricao": null,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 5,
+   "instituicao_id": 1,
+   "nome": "Geografia",
+   "descricao": null,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 4,
+   "instituicao_id": 1,
+   "nome": "História",
+   "descricao": null,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 6,
+   "instituicao_id": 1,
+   "nome": "Inglês",
+   "descricao": null,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 2,
+   "instituicao_id": 1,
+   "nome": "Matemática",
+   "descricao": null,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 1,
+   "instituicao_id": 1,
+   "nome": "Português",
+   "descricao": null,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  }
+ ],
+ "turmas": [
+  {
+   "id": 3,
+   "instituicao_id": 1,
+   "disciplina_id": 3,
+   "professor_id": 5,
+   "nome": "1º Ano EM",
+   "serie": "1º Ano Ensino Médio",
+   "ano_letivo": 2026,
+   "periodo": "Tarde",
+   "descricao": "Turma de Ciências do 1º ano do Ensino Médio.",
+   "ativa": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35",
+   "aluno_ids": [
+    11,
+    12,
+    13
+   ]
+  },
+  {
+   "id": 2,
+   "instituicao_id": 1,
+   "disciplina_id": 2,
+   "professor_id": 4,
+   "nome": "8º Ano B",
+   "serie": "8º Ano",
+   "ano_letivo": 2026,
+   "periodo": "Manhã",
+   "descricao": "Turma de Matemática do 8º ano.",
+   "ativa": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35",
+   "aluno_ids": [
+    6,
+    7,
+    10,
+    8,
+    9
+   ]
+  },
+  {
+   "id": 1,
+   "instituicao_id": 1,
+   "disciplina_id": 1,
+   "professor_id": 3,
+   "nome": "9º Ano A",
+   "serie": "9º Ano",
+   "ano_letivo": 2026,
+   "periodo": "Manhã",
+   "descricao": "Turma de Português do 9º ano.",
+   "ativa": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35",
+   "aluno_ids": [
+    1,
+    4,
+    5,
+    2,
+    3
+   ]
+  }
+ ],
+ "alunos": [
+  {
+   "id": 1,
+   "instituicao_id": 1,
+   "turma_id": 1,
+   "nome": "Ana Beatriz Ferreira",
+   "email": "ana.ferreira@aluno.easyclass.com",
+   "matricula": "2026001",
+   "data_nascimento": "2011-03-12",
+   "responsavel_nome": "Sandra Ferreira",
+   "responsavel_contato": "(51) 99811-2233",
+   "observacoes": null,
+   "ativo": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 11,
+   "instituicao_id": 1,
+   "turma_id": 3,
+   "nome": "Beatriz Fernandes Rocha",
+   "email": "beatriz.rocha@aluno.easyclass.com",
+   "matricula": "2026011",
+   "data_nascimento": "2010-08-17",
+   "responsavel_nome": "Luciana Fernandes",
+   "responsavel_contato": "(51) 99911-2233",
+   "observacoes": null,
+   "ativo": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 12,
+   "instituicao_id": 1,
+   "turma_id": 3,
+   "nome": "Enzo Gabriel Teixeira",
+   "email": "enzo.teixeira@aluno.easyclass.com",
+   "matricula": "2026012",
+   "data_nascimento": "2010-10-05",
+   "responsavel_nome": "Marcelo Teixeira",
+   "responsavel_contato": "(51) 99922-3344",
+   "observacoes": null,
+   "ativo": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 4,
+   "instituicao_id": 1,
+   "turma_id": 1,
+   "nome": "Gabriel Henrique Rocha",
+   "email": "gabriel.rocha@aluno.easyclass.com",
+   "matricula": "2026004",
+   "data_nascimento": "2010-11-30",
+   "responsavel_nome": "Cristiane Rocha",
+   "responsavel_contato": "(51) 99844-5566",
+   "observacoes": null,
+   "ativo": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 5,
+   "instituicao_id": 1,
+   "turma_id": 1,
+   "nome": "Isabela Martins Souza",
+   "email": "isabela.souza@aluno.easyclass.com",
+   "matricula": "2026005",
+   "data_nascimento": "2011-05-18",
+   "responsavel_nome": "Roberto Souza",
+   "responsavel_contato": "(51) 99855-6677",
+   "observacoes": null,
+   "ativo": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 2,
+   "instituicao_id": 1,
+   "turma_id": 1,
+   "nome": "João Pedro Almeida",
+   "email": "joao.almeida@aluno.easyclass.com",
+   "matricula": "2026002",
+   "data_nascimento": "2011-07-08",
+   "responsavel_nome": "Marcos Almeida",
+   "responsavel_contato": "(51) 99822-3344",
+   "observacoes": null,
+   "ativo": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 3,
+   "instituicao_id": 1,
+   "turma_id": 1,
+   "nome": "Larissa Costa Silva",
+   "email": "larissa.silva@aluno.easyclass.com",
+   "matricula": "2026003",
+   "data_nascimento": "2011-01-25",
+   "responsavel_nome": "Patrícia Costa",
+   "responsavel_contato": "(51) 99833-4455",
+   "observacoes": null,
+   "ativo": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 6,
+   "instituicao_id": 1,
+   "turma_id": 2,
+   "nome": "Lucas Gabriel Oliveira",
+   "email": "lucas.oliveira@aluno.easyclass.com",
+   "matricula": "2026006",
+   "data_nascimento": "2012-02-14",
+   "responsavel_nome": "Vanessa Oliveira",
+   "responsavel_contato": "(51) 99866-7788",
+   "observacoes": null,
+   "ativo": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 7,
+   "instituicao_id": 1,
+   "turma_id": 2,
+   "nome": "Maria Eduarda Santos",
+   "email": "maria.santos@aluno.easyclass.com",
+   "matricula": "2026007",
+   "data_nascimento": "2012-09-03",
+   "responsavel_nome": "Fábio Santos",
+   "responsavel_contato": "(51) 99877-8899",
+   "observacoes": null,
+   "ativo": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 10,
+   "instituicao_id": 1,
+   "turma_id": 2,
+   "nome": "Matheus Vinícius Pereira",
+   "email": "matheus.pereira@aluno.easyclass.com",
+   "matricula": "2026010",
+   "data_nascimento": "2012-12-01",
+   "responsavel_nome": "Renata Pereira",
+   "responsavel_contato": "(51) 99900-1122",
+   "observacoes": null,
+   "ativo": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 8,
+   "instituicao_id": 1,
+   "turma_id": 2,
+   "nome": "Pedro Henrique Barbosa",
+   "email": "pedro.barbosa@aluno.easyclass.com",
+   "matricula": "2026008",
+   "data_nascimento": "2012-06-21",
+   "responsavel_nome": "Juliana Barbosa",
+   "responsavel_contato": "(51) 99888-9900",
+   "observacoes": null,
+   "ativo": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 9,
+   "instituicao_id": 1,
+   "turma_id": 2,
+   "nome": "Sofia Cardoso Lima",
+   "email": "sofia.lima@aluno.easyclass.com",
+   "matricula": "2026009",
+   "data_nascimento": "2012-04-09",
+   "responsavel_nome": "André Lima",
+   "responsavel_contato": "(51) 99899-0011",
+   "observacoes": null,
+   "ativo": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 13,
+   "instituicao_id": 1,
+   "turma_id": 3,
+   "nome": "Yasmin Aparecida Duarte",
+   "email": "yasmin.duarte@aluno.easyclass.com",
+   "matricula": "2026013",
+   "data_nascimento": "2010-03-27",
+   "responsavel_nome": "Cláudia Duarte",
+   "responsavel_contato": "(51) 99933-4455",
+   "observacoes": null,
+   "ativo": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  }
+ ],
+ "tiposAvaliacao": [
+  {
+   "id": 1,
+   "instituicao_id": 1,
+   "nome": "Prova",
+   "icone": "document-text-outline",
+   "cor": "#4D9ED5",
+   "modo": "quantitativo",
+   "descricao": "Avaliação escrita com questões.",
+   "removivel": 0,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 2,
+   "instituicao_id": 1,
+   "nome": "Trabalho",
+   "icone": "book-outline",
+   "cor": "#6BC96B",
+   "modo": "misto",
+   "descricao": "Atividade prática ou pesquisa.",
+   "removivel": 0,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 3,
+   "instituicao_id": 1,
+   "nome": "Redação",
+   "icone": "create-outline",
+   "cor": "#F0954A",
+   "modo": "misto",
+   "descricao": "Produção textual avaliada.",
+   "removivel": 0,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 4,
+   "instituicao_id": 1,
+   "nome": "Seminário",
+   "icone": "easel-outline",
+   "cor": "#9B8CE8",
+   "modo": "qualitativo",
+   "descricao": "Apresentação oral em grupo.",
+   "removivel": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  }
+ ],
+ "mencoes": [
+  {
+   "id": 1,
+   "instituicao_id": 1,
+   "codigo": "ND",
+   "nome": "Não Desenvolvido",
+   "cor": "#E5675A",
+   "nota_min": "0.00",
+   "nota_max": "3.90",
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 2,
+   "instituicao_id": 1,
+   "codigo": "ED",
+   "nome": "Em Desenvolvimento",
+   "cor": "#F0954A",
+   "nota_min": "4.00",
+   "nota_max": "5.90",
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 3,
+   "instituicao_id": 1,
+   "codigo": "D",
+   "nome": "Desenvolvido",
+   "cor": "#4D9ED5",
+   "nota_min": "6.00",
+   "nota_max": "8.40",
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 4,
+   "instituicao_id": 1,
+   "codigo": "PD",
+   "nome": "Plenamente Desenvolvido",
+   "cor": "#6BC96B",
+   "nota_min": "8.50",
+   "nota_max": "10.00",
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  }
+ ],
+ "avaliacoes": [
+  {
+   "id": 4,
+   "turma_id": 3,
+   "professor_id": 5,
+   "disciplina_id": 3,
+   "tipo_id": 4,
+   "titulo": "Seminário — Ecossistemas Brasileiros",
+   "descricao": "Apresentação oral em grupo sobre biomas do Brasil.",
+   "modo": "qualitativo",
+   "data_aplicacao": "2026-08-14",
+   "trimestre": 3,
+   "peso": "1.00",
+   "publicada": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35",
+   "questoes": []
+  },
+  {
+   "id": 1,
+   "turma_id": 1,
+   "professor_id": 3,
+   "disciplina_id": 1,
+   "tipo_id": 1,
+   "titulo": "Prova — Interpretação de Texto",
+   "descricao": "Avaliação escrita sobre interpretação e compreensão textual.",
+   "modo": "quantitativo",
+   "data_aplicacao": "2026-08-10",
+   "trimestre": 3,
+   "peso": "1.00",
+   "publicada": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35",
+   "questoes": [
+    {
+     "id": 1,
+     "avaliacao_id": 1,
+     "enunciado": "Qual a ideia central do texto apresentado?",
+     "competencia": "Compreensão leitora",
+     "peso": "1.00",
+     "ordem": 1,
+     "created_at": "2026-11-12 04:17:35",
+     "updated_at": "2026-11-12 04:17:35"
+    },
+    {
+     "id": 2,
+     "avaliacao_id": 1,
+     "enunciado": "Identifique o tipo de linguagem predominante no texto.",
+     "competencia": "Análise linguística",
+     "peso": "1.00",
+     "ordem": 2,
+     "created_at": "2026-11-12 04:17:35",
+     "updated_at": "2026-11-12 04:17:35"
+    },
+    {
+     "id": 3,
+     "avaliacao_id": 1,
+     "enunciado": "Explique a intenção comunicativa do autor.",
+     "competencia": "Interpretação",
+     "peso": "1.00",
+     "ordem": 3,
+     "created_at": "2026-11-12 04:17:35",
+     "updated_at": "2026-11-12 04:17:35"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "turma_id": 2,
+   "professor_id": 4,
+   "disciplina_id": 2,
+   "tipo_id": 1,
+   "titulo": "Prova — Equações do 2º Grau",
+   "descricao": "Avaliação escrita sobre resolução de equações quadráticas.",
+   "modo": "quantitativo",
+   "data_aplicacao": "2026-08-05",
+   "trimestre": 3,
+   "peso": "1.00",
+   "publicada": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35",
+   "questoes": [
+    {
+     "id": 4,
+     "avaliacao_id": 3,
+     "enunciado": "Resolva a equação x² - 5x + 6 = 0.",
+     "competencia": "Equações do 2º grau",
+     "peso": "1.00",
+     "ordem": 1,
+     "created_at": "2026-11-12 04:17:35",
+     "updated_at": "2026-11-12 04:17:35"
+    },
+    {
+     "id": 5,
+     "avaliacao_id": 3,
+     "enunciado": "Determine as raízes de 2x² - 8 = 0.",
+     "competencia": "Equações do 2º grau",
+     "peso": "1.00",
+     "ordem": 2,
+     "created_at": "2026-11-12 04:17:35",
+     "updated_at": "2026-11-12 04:17:35"
+    },
+    {
+     "id": 6,
+     "avaliacao_id": 3,
+     "enunciado": "Calcule o discriminante de x² + 4x + 4 = 0.",
+     "competencia": "Discriminante",
+     "peso": "1.00",
+     "ordem": 3,
+     "created_at": "2026-11-12 04:17:35",
+     "updated_at": "2026-11-12 04:17:35"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "turma_id": 1,
+   "professor_id": 3,
+   "disciplina_id": 1,
+   "tipo_id": 2,
+   "titulo": "Trabalho — Análise Literária: Dom Casmurro",
+   "descricao": "Trabalho em grupo sobre a obra de Machado de Assis.",
+   "modo": "misto",
+   "data_aplicacao": "2026-07-22",
+   "trimestre": 3,
+   "peso": "1.00",
+   "publicada": 1,
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35",
+   "questoes": []
+  }
+ ],
+ "resultados": [
+  {
+   "id": 1,
+   "avaliacao_id": 1,
+   "aluno_id": 1,
+   "percentual_acerto": "90.00",
+   "nota_numerica": "9.00",
+   "mencao": null,
+   "faltas": 0,
+   "observacao_geral": "Ótima interpretação, poucos deslizes.",
+   "respostas": [
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "id": 2,
+   "avaliacao_id": 1,
+   "aluno_id": 2,
+   "percentual_acerto": "66.67",
+   "nota_numerica": "6.70",
+   "mencao": null,
+   "faltas": 0,
+   "observacao_geral": "Precisa revisar análise linguística.",
+   "respostas": [
+    true,
+    false,
+    true
+   ]
+  },
+  {
+   "id": 3,
+   "avaliacao_id": 1,
+   "aluno_id": 3,
+   "percentual_acerto": "100.00",
+   "nota_numerica": "10.00",
+   "mencao": null,
+   "faltas": 0,
+   "observacao_geral": "Excelente domínio do conteúdo.",
+   "respostas": [
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "id": 4,
+   "avaliacao_id": 1,
+   "aluno_id": 4,
+   "percentual_acerto": "33.33",
+   "nota_numerica": "3.30",
+   "mencao": null,
+   "faltas": 1,
+   "observacao_geral": "Faltou à aula de revisão, apresentou dificuldade.",
+   "respostas": [
+    false,
+    false,
+    true
+   ]
+  },
+  {
+   "id": 5,
+   "avaliacao_id": 2,
+   "aluno_id": 1,
+   "percentual_acerto": null,
+   "nota_numerica": null,
+   "mencao": "PD",
+   "faltas": 0,
+   "observacao_geral": "Trabalho completo e bem argumentado.",
+   "respostas": []
+  },
+  {
+   "id": 6,
+   "avaliacao_id": 2,
+   "aluno_id": 2,
+   "percentual_acerto": null,
+   "nota_numerica": null,
+   "mencao": "D",
+   "faltas": 0,
+   "observacao_geral": "Bom trabalho, com pontos a aprofundar.",
+   "respostas": []
+  },
+  {
+   "id": 7,
+   "avaliacao_id": 2,
+   "aluno_id": 3,
+   "percentual_acerto": null,
+   "nota_numerica": null,
+   "mencao": "D",
+   "faltas": 0,
+   "observacao_geral": "Boa participação no grupo.",
+   "respostas": []
+  },
+  {
+   "id": 8,
+   "avaliacao_id": 2,
+   "aluno_id": 4,
+   "percentual_acerto": null,
+   "nota_numerica": null,
+   "mencao": "ED",
+   "faltas": 1,
+   "observacao_geral": "Entrega parcial, retomar pontos centrais.",
+   "respostas": []
+  },
+  {
+   "id": 9,
+   "avaliacao_id": 2,
+   "aluno_id": 5,
+   "percentual_acerto": null,
+   "nota_numerica": null,
+   "mencao": "PD",
+   "faltas": 0,
+   "observacao_geral": "Análise literária consistente.",
+   "respostas": []
+  },
+  {
+   "id": 10,
+   "avaliacao_id": 3,
+   "aluno_id": 6,
+   "percentual_acerto": "80.00",
+   "nota_numerica": "8.00",
+   "mencao": null,
+   "faltas": 0,
+   "observacao_geral": "Boa resolução das equações.",
+   "respostas": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "id": 11,
+   "avaliacao_id": 3,
+   "aluno_id": 7,
+   "percentual_acerto": "55.00",
+   "nota_numerica": "5.50",
+   "mencao": null,
+   "faltas": 0,
+   "observacao_geral": "Errou o cálculo do discriminante.",
+   "respostas": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "id": 12,
+   "avaliacao_id": 3,
+   "aluno_id": 8,
+   "percentual_acerto": "100.00",
+   "nota_numerica": "10.00",
+   "mencao": null,
+   "faltas": 0,
+   "observacao_geral": "Prova impecável.",
+   "respostas": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "id": 13,
+   "avaliacao_id": 3,
+   "aluno_id": 9,
+   "percentual_acerto": "40.00",
+   "nota_numerica": "4.00",
+   "mencao": null,
+   "faltas": 2,
+   "observacao_geral": "Muitas faltas prejudicaram o aprendizado.",
+   "respostas": [
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "id": 14,
+   "avaliacao_id": 4,
+   "aluno_id": 11,
+   "percentual_acerto": null,
+   "nota_numerica": null,
+   "mencao": "D",
+   "faltas": 0,
+   "observacao_geral": "Apresentação clara sobre a Mata Atlântica.",
+   "respostas": []
+  },
+  {
+   "id": 15,
+   "avaliacao_id": 4,
+   "aluno_id": 12,
+   "percentual_acerto": null,
+   "nota_numerica": null,
+   "mencao": "PD",
+   "faltas": 0,
+   "observacao_geral": "Ótimo domínio do tema Cerrado.",
+   "respostas": []
+  }
+ ],
+ "conteudos": [
+  {
+   "id": 4,
+   "turma_id": 3,
+   "professor_id": 5,
+   "titulo": "Roteiro do Seminário — Ecossistemas",
+   "descricao": "Orientações e critérios de avaliação para a apresentação em grupo.",
+   "link": null,
+   "data_aula": "2026-08-07",
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 2,
+   "turma_id": 1,
+   "professor_id": 3,
+   "titulo": "Lista de Exercícios — Interpretação de Texto",
+   "descricao": "Exercícios complementares para revisão antes da prova.",
+   "link": "https://easyclass.exemplo.com/materiais/interpretacao-texto.pdf",
+   "data_aula": "2026-08-06",
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 1,
+   "turma_id": 1,
+   "professor_id": 3,
+   "titulo": "Slides — Figuras de Linguagem",
+   "descricao": "Apresentação usada em aula sobre metáforas, metonímias e comparações.",
+   "link": null,
+   "data_aula": "2026-08-03",
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  },
+  {
+   "id": 3,
+   "turma_id": 2,
+   "professor_id": 4,
+   "titulo": "Videoaula — Equações do 2º Grau",
+   "descricao": "Aula gravada explicando a fórmula de Bhaskara passo a passo.",
+   "link": "https://easyclass.exemplo.com/videos/equacoes-2-grau",
+   "data_aula": "2026-08-01",
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35"
+  }
+ ],
+ "frequencias": [
+  {
+   "id": 2,
+   "turma_id": 1,
+   "aluno_id": 1,
+   "data": "2026-08-04",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 4,
+   "turma_id": 1,
+   "aluno_id": 2,
+   "data": "2026-08-04",
+   "presente": 0,
+   "justificativa": null
+  },
+  {
+   "id": 6,
+   "turma_id": 1,
+   "aluno_id": 3,
+   "data": "2026-08-04",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 8,
+   "turma_id": 1,
+   "aluno_id": 4,
+   "data": "2026-08-04",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 10,
+   "turma_id": 1,
+   "aluno_id": 5,
+   "data": "2026-08-04",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 12,
+   "turma_id": 2,
+   "aluno_id": 6,
+   "data": "2026-08-04",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 14,
+   "turma_id": 2,
+   "aluno_id": 7,
+   "data": "2026-08-04",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 16,
+   "turma_id": 2,
+   "aluno_id": 8,
+   "data": "2026-08-04",
+   "presente": 0,
+   "justificativa": null
+  },
+  {
+   "id": 18,
+   "turma_id": 2,
+   "aluno_id": 9,
+   "data": "2026-08-04",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 20,
+   "turma_id": 2,
+   "aluno_id": 10,
+   "data": "2026-08-04",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 22,
+   "turma_id": 3,
+   "aluno_id": 11,
+   "data": "2026-08-04",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 24,
+   "turma_id": 3,
+   "aluno_id": 12,
+   "data": "2026-08-04",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 26,
+   "turma_id": 3,
+   "aluno_id": 13,
+   "data": "2026-08-04",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 1,
+   "turma_id": 1,
+   "aluno_id": 1,
+   "data": "2026-08-03",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 3,
+   "turma_id": 1,
+   "aluno_id": 2,
+   "data": "2026-08-03",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 5,
+   "turma_id": 1,
+   "aluno_id": 3,
+   "data": "2026-08-03",
+   "presente": 0,
+   "justificativa": null
+  },
+  {
+   "id": 7,
+   "turma_id": 1,
+   "aluno_id": 4,
+   "data": "2026-08-03",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 9,
+   "turma_id": 1,
+   "aluno_id": 5,
+   "data": "2026-08-03",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 11,
+   "turma_id": 2,
+   "aluno_id": 6,
+   "data": "2026-08-03",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 13,
+   "turma_id": 2,
+   "aluno_id": 7,
+   "data": "2026-08-03",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 15,
+   "turma_id": 2,
+   "aluno_id": 8,
+   "data": "2026-08-03",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 17,
+   "turma_id": 2,
+   "aluno_id": 9,
+   "data": "2026-08-03",
+   "presente": 0,
+   "justificativa": null
+  },
+  {
+   "id": 19,
+   "turma_id": 2,
+   "aluno_id": 10,
+   "data": "2026-08-03",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 21,
+   "turma_id": 3,
+   "aluno_id": 11,
+   "data": "2026-08-03",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 23,
+   "turma_id": 3,
+   "aluno_id": 12,
+   "data": "2026-08-03",
+   "presente": 1,
+   "justificativa": null
+  },
+  {
+   "id": 25,
+   "turma_id": 3,
+   "aluno_id": 13,
+   "data": "2026-08-03",
+   "presente": 1,
+   "justificativa": null
+  }
+ ],
+ "grupos": [
+  {
+   "id": 2,
+   "turma_id": 1,
+   "nome": "Grupo Bentinho",
+   "descricao": "Trabalho de análise literária: Dom Casmurro.",
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35",
+   "aluno_ids": [
+    4,
+    5
+   ]
+  },
+  {
+   "id": 1,
+   "turma_id": 1,
+   "nome": "Grupo Capitu",
+   "descricao": "Trabalho de análise literária: Dom Casmurro.",
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35",
+   "aluno_ids": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "id": 3,
+   "turma_id": 3,
+   "nome": "Grupo Cerrado",
+   "descricao": "Seminário sobre ecossistemas brasileiros.",
+   "created_at": "2026-11-12 04:17:35",
+   "updated_at": "2026-11-12 04:17:35",
+   "aluno_ids": [
+    11,
+    12
+   ]
+  }
+ ]
+}

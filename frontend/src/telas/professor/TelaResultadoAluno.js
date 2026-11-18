@@ -13,7 +13,7 @@ import { useToast } from '../../contextos/ContextoToast';
 import {
   notaDoResultado, mencaoPorNota, observacaoAutomatica, corDaNota, formatarNota,
 } from '../../util/desempenho';
-import Tela from '../../componentes/Tela';
+import Tela, { useVoltar } from '../../componentes/Tela';
 import Cartao, { Secao } from '../../componentes/Cartao';
 import Campo from '../../componentes/Campo';
 import Botao from '../../componentes/Botao';
@@ -37,6 +37,7 @@ export default function TelaResultadoAluno() {
 
 function FormularioResultado({ avaliacaoId, alunoId }) {
   const router = useRouter();
+  const voltar = useVoltar();
   const { mostrarToast } = useToast();
   const { preferencias } = usePreferencias();
   const {
@@ -127,7 +128,7 @@ function FormularioResultado({ avaliacaoId, alunoId }) {
         irPara(proximo);
       } else {
         mostrarToast(proximo ? 'Nota salva.' : 'Nota salva. Todos os alunos foram corrigidos!');
-        router.back();
+        voltar();
       }
     } catch (falha) {
       setErro(falha.message || 'Não foi possível salvar.');
@@ -143,7 +144,7 @@ function FormularioResultado({ avaliacaoId, alunoId }) {
       titulo={aluno.nome}
       subtitulo={`${avaliacao.titulo} · ${posicao + 1} de ${fila.length}`}
       podeVoltar
-      aoVoltar={() => (sujo ? setSairSemSalvar(true) : router.back())}
+      aoVoltar={() => (sujo ? setSairSemSalvar(true) : voltar())}
       rodape={(
         <View style={e.rodape}>
           {erro ? <Text style={e.erro}>{erro}</Text> : null}
@@ -264,7 +265,7 @@ function FormularioResultado({ avaliacaoId, alunoId }) {
         textoCancelar="Continuar editando"
         perigo
         aoCancelar={() => setSairSemSalvar(false)}
-        aoConfirmar={() => { setSairSemSalvar(false); router.back(); }}
+        aoConfirmar={() => { setSairSemSalvar(false); voltar(); }}
       />
     </Tela>
   );

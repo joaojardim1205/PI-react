@@ -128,6 +128,17 @@ export function SeletorData({ rotulo, valor, aoMudar, navegacao = false }) {
           <Ionicons name="calendar-outline" size={19} color={Cores.primaria} />
           <Text style={e.dataTexto}>{formatarDataCurta(valor)}</Text>
           <Text style={e.dataAno}>{formatarData(valor)}</Text>
+          {Platform.OS === 'web' ? (
+            // Sem calendário nativo no navegador: um <input type="date"> invisível sobre o botão
+            // abre o calendário do próprio navegador.
+            <input
+              type="date"
+              value={valor || ''}
+              aria-label={rotulo || 'Data'}
+              onChange={(evento) => evento.target.value && aoMudar(evento.target.value)}
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }}
+            />
+          ) : null}
         </Pressable>
         {navegacao ? (
           <Pressable onPress={() => mover(1)} style={e.seta} hitSlop={6} accessibilityLabel="Próximo dia">
@@ -135,7 +146,7 @@ export function SeletorData({ rotulo, valor, aoMudar, navegacao = false }) {
           </Pressable>
         ) : null}
       </View>
-      {aberto ? (
+      {aberto && Platform.OS !== 'web' ? (
         <DateTimePicker
           value={data}
           mode="date"

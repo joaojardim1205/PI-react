@@ -12,9 +12,16 @@ import { Secao } from '../../componentes/Cartao';
 import Estatistica, { GradeEstatisticas } from '../../componentes/Estatistica';
 import LinhaLista from '../../componentes/LinhaLista';
 import EstadoVazio from '../../componentes/EstadoVazio';
+import BannerPainel from '../../componentes/BannerPainel';
+import Atalhos from '../../componentes/Atalhos';
 import { idsIguais } from '../../util/ids';
+import { FUNCOES } from '../../util/funcoes';
 
-// Visão da escola: números gerais, alertas que pedem ação e desempenho de cada turma.
+/**
+ * Visão da escola: atalhos para todas as funções da coordenação, números gerais,
+ * alertas que pedem ação e desempenho de cada turma. A administração usa a mesma tela
+ * (com os dados de todas as escolas).
+ */
 export default function TelaPainelCoordenacao() {
   const router = useRouter();
   const { usuario } = useAutenticacao();
@@ -48,13 +55,35 @@ export default function TelaPainelCoordenacao() {
     abaixoMedia.length && { icone: 'trending-down-outline', cor: Cores.perigo, titulo: `${abaixoMedia.length} aluno(s) abaixo da média`, subtitulo: abaixoMedia.slice(0, 3).map((l) => `${l.aluno.nome} (${formatarNota(l.media)})`).join(', '), rota: `/coordenacao/boletim/${abaixoMedia[0].turma.id}` },
   ].filter(Boolean);
 
+  const admin = usuario?.papel === 'admin';
+  const ir = (funcao, extra) => ({ ...funcao, ...extra, aoPressionar: () => router.navigate(funcao.rota) });
+
   return (
-    <Tela titulo="Painel" subtitulo={usuario?.papel === 'admin' ? 'Gestão escolar da rede' : escola?.nome}>
+    <Tela titulo="Painel" subtitulo={admin ? 'Coordenação · todas as escolas' : escola?.nome} logo>
+      <BannerPainel
+        papel="coordenacao"
+        cor={cor}
+        titulo={admin ? 'Área da coordenação' : `Olá, ${usuario?.nome?.split(' ')[0] || ''}!`}
+        mensagem={alertas.length ? `${alertas.length} ponto(s) pedem sua atenção hoje.` : 'Tudo em dia na escola.'}
+      />
+
       <GradeEstatisticas>
-        <Estatistica icone="people-outline" valor={professores.length} rotulo="Professores" cor={cor} />
+        <Estatistica icone="people-outline" valor={professores.length} rotulo="Professores" cor={Cores.primaria} />
         <Estatistica icone="school-outline" valor={alunos.length} rotulo="Alunos" cor={Cores.azul} />
         <Estatistica icone="easel-outline" valor={turmas.length} rotulo="Turmas" cor={Cores.laranja} />
       </GradeEstatisticas>
+
+      <Secao titulo="Acesso rápido" />
+      <Atalhos
+        itens={[
+          ir(FUNCOES.turmas, { contador: semProfessor.length || undefined, rotuloContador: 'sem professor' }),
+          ir(FUNCOES.alunos, { contador: semTurma.length || undefined, rotuloContador: 'sem turma' }),
+          ir(FUNCOES.professores),
+          ir(FUNCOES.disciplinas),
+          ir(FUNCOES.reguaEscola),
+          ir(FUNCOES.exportar, { titulo: 'Exportar' }),
+        ]}
+      />
 
       <Secao titulo="Precisa de atenção" />
       {alertas.length === 0 ? (

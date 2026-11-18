@@ -5,12 +5,22 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, usePathname } from 'expo-router';
 import {
   Cores, Espaco, Raio, Texto, corPorPapel, comAlfa,
 } from '../estilos/tema';
 import { useAutenticacao } from '../contextos/ContextoAutenticacao';
 import { useDados } from '../contextos/ContextoDados';
+import Logo from './Logo';
+
+/**
+ * Volta uma tela; se não houver para onde voltar (ex.: app reaberto direto numa
+ * tela de detalhe), vai para "/", que leva à tela inicial do perfil.
+ */
+export function useVoltar() {
+  const router = useRouter();
+  return () => (router.canGoBack() ? router.back() : router.replace('/'));
+}
 
 /**
  * Esqueleto de toda tela autenticada: cabeçalho (voltar, título, ações), conteúdo
@@ -19,6 +29,7 @@ import { useDados } from '../contextos/ContextoDados';
  * acoes: [{ icone, aoPressionar, rotulo }] — botões redondos à direita do título
  *        (só aparecem depois do primeiro carregamento, quando os dados já existem).
  * rodape: elemento fixo abaixo do conteúdo (ex.: botão Salvar).
+ * logo: mostra o logo antes do título (telas iniciais de cada perfil; some quando há "voltar").
  */
 export default function Tela({
   children,
@@ -29,13 +40,19 @@ export default function Tela({
   acoes = [],
   rodape,
   semScroll = false,
+  logo = false,
 }) {
   const router = useRouter();
+  const caminho = usePathname();
+  const voltar = useVoltar();
   const { usuario } = useAutenticacao();
   const { carregandoInicial, erroDados, recarregarDados } = useDados();
   const [atualizando, setAtualizando] = useState(false);
   const cor = corPorPapel(usuario?.papel);
-  const mostrarVoltar = podeVoltar ?? router.canGoBack();
+  // A administração entra na área da coordenação: ali sempre há como voltar
+  // (sem histórico, useVoltar leva a "/", que abre o painel da administração).
+  const naCoordenacaoComoAdmin = usuario?.papel === 'admin' && caminho?.startsWith('/coordenacao');
+  const mostrarVoltar = podeVoltar ?? (router.canGoBack() || naCoordenacaoComoAdmin);
 
   const atualizar = async () => {
     setAtualizando(true);
@@ -64,7 +81,7 @@ export default function Tela({
         <View style={e.cabecalho}>
           {mostrarVoltar ? (
             <Pressable
-              onPress={aoVoltar || (() => router.back())}
+              onPress={aoVoltar || voltar}
               style={({ pressed }) => [e.botaoCabecalho, pressed && e.pressionado]}
               hitSlop={8}
               accessibilityRole="button"
@@ -72,7 +89,7 @@ export default function Tela({
             >
               <Ionicons name="chevron-back" size={24} color={Cores.texto} />
             </Pressable>
-          ) : null}
+          ) : logo ? <Logo tamanho={40} /> : null}
           <View style={e.flex}>
             <Text style={e.titulo} numberOfLines={1}>{titulo}</Text>
             {subtitulo ? <Text style={e.subtitulo} numberOfLines={2}>{subtitulo}</Text> : null}

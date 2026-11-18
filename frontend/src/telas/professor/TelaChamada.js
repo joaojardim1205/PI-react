@@ -3,14 +3,14 @@ import {
   View, Text, StyleSheet, Pressable,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Cores, Espaco, Raio, comAlfa } from '../../estilos/tema';
 import { useDados } from '../../contextos/ContextoDados';
 import { useToast } from '../../contextos/ContextoToast';
 import { hojeISO, formatarData } from '../../util/datas';
 import { resumoFrequencia } from '../../util/desempenho';
 import { montarTabelas } from '../../util/tabelasExportacao';
-import Tela from '../../componentes/Tela';
+import Tela, { useVoltar } from '../../componentes/Tela';
 import Cartao from '../../componentes/Cartao';
 import Avatar from '../../componentes/Avatar';
 import Botao from '../../componentes/Botao';
@@ -27,7 +27,7 @@ import { idsIguais } from '../../util/ids';
  * Segurar o aluno abre a justificativa (atestado, atraso...).
  */
 export default function TelaChamada() {
-  const router = useRouter();
+  const voltar = useVoltar();
   const { turmaId } = useLocalSearchParams();
   const { mostrarToast } = useToast();
   const dados = useDados();
@@ -100,7 +100,7 @@ export default function TelaChamada() {
       titulo="Chamada"
       subtitulo={turma.nome}
       podeVoltar
-      aoVoltar={() => (alterado ? setSairSemSalvar(true) : router.back())}
+      aoVoltar={() => (alterado ? setSairSemSalvar(true) : voltar())}
       acoes={[{ icone: 'share-outline', rotulo: 'Exportar chamadas', aoPressionar: () => setExportando(true) }]}
       rodape={alunos.length ? (
         <Botao
@@ -187,7 +187,7 @@ export default function TelaChamada() {
         textoCancelar="Continuar"
         perigo
         aoCancelar={() => setSairSemSalvar(false)}
-        aoConfirmar={() => { setSairSemSalvar(false); router.back(); }}
+        aoConfirmar={() => { setSairSemSalvar(false); voltar(); }}
       />
 
       <PainelExportar

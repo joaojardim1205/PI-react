@@ -24,7 +24,7 @@ export default function Cartao({ children, aoPressionar, aoSegurar, style, acess
 export function Secao({ titulo, acao, aoPressionarAcao, style }) {
   return (
     <View style={[e.secao, style]}>
-      <Text style={Texto.secao}>{titulo}</Text>
+      <Text style={Texto.secao} accessibilityRole="header">{titulo}</Text>
       {acao ? (
         <Pressable onPress={aoPressionarAcao} hitSlop={10} accessibilityRole="button">
           <Text style={e.secaoAcao}>{acao}</Text>

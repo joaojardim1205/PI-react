@@ -1,0 +1,7 @@
+{
+ "id": 1,
+ "nome": "Administrador Geral",
+ "email": "admin@easyclass.com",
+ "role": "ADMIN",
+ "instituicaoId": 1
+}

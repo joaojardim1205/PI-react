@@ -10,37 +10,34 @@ import Cartao, { Secao } from '../componentes/Cartao';
 import Avatar from '../componentes/Avatar';
 import LinhaLista from '../componentes/LinhaLista';
 import PopupConfirmacao from '../componentes/PopupConfirmacao';
+import { FUNCOES } from '../util/funcoes';
 
 const NOME_PAPEL = { professor: 'Professor(a)', coordenacao: 'Coordenação', admin: 'Administração' };
 
-// Itens de menu por área. Cada item: { titulo, subtitulo, icone, cor, rota }.
+// Itens de menu por área (mesmos nomes, ícones e cores dos atalhos dos painéis).
 function itensDoMenu(papel, dados) {
-  const configAvaliacao = {
-    titulo: 'Tipos de avaliação e menções',
-    subtitulo: `${dados.tiposAvaliacao.length} tipos · escala ${dados.mencoes.map((m) => m.codigo).join(', ') || 'vazia'}`,
-    icone: 'ribbon-outline',
-    cor: Cores.roxo,
-  };
-  const exportar = {
-    titulo: 'Exportar dados', subtitulo: 'Boletins, notas, chamada... em PDF, planilha ou JSON', icone: 'share-outline', cor: Cores.azul, rota: '/exportar',
-  };
+  const item = (funcao, subtitulo) => ({ ...funcao, icone: `${funcao.icone}-outline`, subtitulo });
+  const escala = `${dados.tiposAvaliacao.length} tipos · menções ${dados.mencoes.map((m) => m.codigo).join(', ') || 'não definidas'}`;
+  const exportar = item(FUNCOES.exportar, 'Boletins, notas, chamada... em PDF, planilha ou JSON');
+
   if (papel === 'professor') {
     return [
-      { ...configAvaliacao, rota: '/professor/tipos-avaliacao' },
-      { titulo: 'Colegas', subtitulo: 'Professores da escola e suas turmas', icone: 'person-outline', cor: Cores.laranja, rota: '/professor/colegas' },
+      item(FUNCOES.reguaProfessor, escala),
+      item(FUNCOES.colegas, 'Professores da escola e suas turmas'),
       exportar,
     ];
   }
   const gestao = [
-    { titulo: 'Disciplinas', subtitulo: `${dados.disciplinas.length} cadastrada(s)`, icone: 'book-outline', cor: Cores.verde, rota: '/coordenacao/disciplinas' },
-    { ...configAvaliacao, rota: '/coordenacao/avaliacao-config' },
+    item(FUNCOES.disciplinas, `${dados.disciplinas.length} cadastrada(s)`),
+    item(FUNCOES.reguaEscola, escala),
     exportar,
   ];
   if (papel === 'admin') {
     return [
-      { titulo: 'Professores', subtitulo: `${dados.professores.length} na rede`, icone: 'people-outline', cor: Cores.primaria, rota: '/coordenacao/professores' },
-      { titulo: 'Alunos', subtitulo: `${dados.alunos.length} na rede`, icone: 'school-outline', cor: Cores.azul, rota: '/coordenacao/alunos' },
-      { titulo: 'Turmas', subtitulo: `${dados.turmas.filter((t) => t.ativa).length} ativas`, icone: 'easel-outline', cor: Cores.laranja, rota: '/coordenacao/turmas' },
+      item(FUNCOES.painelEscola, 'Alertas, boletins e desempenho das turmas'),
+      item(FUNCOES.turmas, `${dados.turmas.filter((t) => t.ativa).length} ativas`),
+      item(FUNCOES.alunos, `${dados.alunos.length} na rede`),
+      item(FUNCOES.professores, `${dados.professores.length} na rede`),
       ...gestao,
     ];
   }
@@ -67,7 +64,7 @@ export default function TelaMais() {
         </View>
       </Cartao>
 
-      <Secao titulo={usuario?.papel === 'professor' ? 'Ferramentas' : 'Gestão'} />
+      <Secao titulo={{ professor: 'Ferramentas', coordenacao: 'Gestão da escola', admin: 'Funções da coordenação' }[usuario?.papel] || 'Ferramentas'} />
       {itensDoMenu(usuario?.papel, dados).map((item) => (
         <LinhaLista key={item.rota} {...item} aoPressionar={() => router.navigate(item.rota)} />
       ))}
@@ -81,7 +78,6 @@ export default function TelaMais() {
         aoPressionar={() => (preferencias.confirmarSaida ? setConfirmarSair(true) : sair())}
         mostrarSeta={false}
       />
-      <Text style={e.versao}>Easy Class · versão 2.0</Text>
 
       <PopupConfirmacao
         visivel={confirmarSair}
@@ -101,5 +97,4 @@ const e = StyleSheet.create({
   nome: { fontSize: 18, fontWeight: '800', color: Cores.texto },
   info: { fontSize: 13, color: Cores.textoClaro, marginTop: 2 },
   link: { fontSize: 13, fontWeight: '700', marginTop: 6 },
-  versao: { fontSize: 12, color: Cores.textoFraco, textAlign: 'center', marginTop: Espaco.md },
 });
